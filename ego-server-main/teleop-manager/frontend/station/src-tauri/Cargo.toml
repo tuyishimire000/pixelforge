@@ -1,0 +1,71 @@
+[package]
+name = "station"
+version = "0.1.0"
+description = "A Tauri App"
+authors = ["you"]
+edition = "2021"
+
+# See more keys and their definitions at https://doc.rust-lang.org/cargo/reference/manifest.html
+
+[lib]
+# The `_lib` suffix may seem redundant but it is necessary
+# to make the lib name unique and wouldn't conflict with the bin name.
+# This seems to be only an issue on Windows, see https://github.com/rust-lang/cargo/issues/8519
+name = "station_lib"
+crate-type = ["staticlib", "cdylib", "rlib"]
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+tauri = { version = "2", features = ["protocol-asset"] }
+tauri-plugin-opener = "2"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+tokio = { version = "1", features = ["full"] }
+bytes = "1"
+uuid = { version = "1", features = ["v4", "serde"] }
+async-trait = "0.1"
+http = "1"
+thiserror = "2"
+sysinfo = "0.33"
+parking_lot = "0.12"
+tokio-util = { version = "0.7", features = ["rt"] }
+log = "0.4"
+ed25519-dalek = { version = "2.1", features = ["rand_core"] }
+keyring = { version = "3.6", features = ["linux-native-sync-persistent"] }
+reqwest = { version = "0.12", features = ["json", "rustls-tls"], default-features = false }
+reqwest-middleware = { version = "0.4", features = ["json"] }
+sha2 = "0.10"
+aes-gcm = "0.10"
+base64 = "0.22"
+rand = "0.8"
+mac_address = "1"
+machine-uid = "0.5"
+tokio-rusqlite = "0.6"
+hex = "0.4"
+walkdir = "2"
+chrono = { version = "0.4", features = ["serde"] }
+aws-sdk-s3 = { version = "1", features = ["behavior-version-latest"] }
+aws-config = { version = "1", features = ["behavior-version-latest"] }
+aws-smithy-types = "1"
+dotenvy = "0.15"
+env_logger = "0.11"
+nvml-wrapper = "0.11"
+v4l = "0.14"
+udev = "0.9"
+libc = "0.2"
+image = { version = "0.25", default-features = false, features = ["jpeg"] }
+serde_yaml_ng = "0.10"
+rfd = "0.15"
+futures = "0.3"
+mdns-sd = "0.12"
+parquet = { version = "54", default-features = false, features = ["arrow"] }
+arrow = { version = "54", default-features = false, features = ["json"] }
+
+[dev-dependencies]
+tempfile = "3"
+
+[profile.dev]
+opt-level = 1
+

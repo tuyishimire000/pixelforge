@@ -1,0 +1,51 @@
+---
+- name: Sync Dora Python dependencies
+  ansible.builtin.command:
+    cmd: "/home/{{ ansible_user }}/.local/bin/uv sync --frozen"
+    chdir: "{{ teleop_root }}/backend/products/station/dora"
+  become: true
+  become_user: "{{ ansible_user }}"
+  environment:
+    PATH: "/home/{{ ansible_user }}/.cargo/bin:/home/{{ ansible_user }}/.local/bin:/usr/local/bin:/usr/bin:/bin"
+  register: dora_sync
+  changed_when: "'Installed' in dora_sync.stdout or 'Uninstalled' in dora_sync.stdout"
+
+- name: Sync backend API dependencies (for recorder imports)
+  ansible.builtin.command:
+    cmd: "/home/{{ ansible_user }}/.local/bin/uv sync --frozen"
+    chdir: "{{ teleop_root }}/backend"
+  become: true
+  become_user: "{{ ansible_user }}"
+  environment:
+    PATH: "/home/{{ ansible_user }}/.cargo/bin:/home/{{ ansible_user }}/.local/bin:/usr/local/bin:/usr/bin:/bin"
+  register: backend_sync
+  changed_when: "'Installed' in backend_sync.stdout or 'Uninstalled' in backend_sync.stdout"
+
+- name: Check if teleop_recorder is already importable
+  ansible.builtin.command:
+    cmd: "{{ teleop_root }}/backend/products/station/dora/.venv/bin/python -c 'import teleop_recorder'"
+  become: true
+  become_user: "{{ ansible_user }}"
+  register: recorder_import_check
+  changed_when: false
+  failed_when: false
+
+- name: Build Rust recorder with maturin
+  ansible.builtin.command:
+    cmd: "/home/{{ ansible_user }}/.local/bin/maturin develop --release"
+    chdir: "{{ teleop_root }}/backend/products/station/dora/operators/rust/teleop_recorder"
+  become: true
+  become_user: "{{ ansible_user }}"
+  environment:
+    PATH: "/home/{{ ansible_user }}/.cargo/bin:/home/{{ ansible_user }}/.local/bin:/usr/local/bin:/usr/bin:/bin"
+    VIRTUAL_ENV: "{{ teleop_root }}/backend/products/station/dora/.venv"
+  when: recorder_import_check.rc != 0
+  register: maturin_build
+  changed_when: maturin_build.rc == 0
+
+- name: Verify teleop_recorder import
+  ansible.builtin.command:
+    cmd: "{{ teleop_root }}/backend/products/station/dora/.venv/bin/python -c 'import teleop_recorder'"
+  become: true
+  become_user: "{{ ansible_user }}"
+  changed_when: false

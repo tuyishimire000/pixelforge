@@ -1,0 +1,96 @@
+# ============================================================================
+# CPU Dockerfile for ego-worker (extract + intervals + crop + rrd)
+# Build from teleop-manager/:
+#   docker build -f deploy/ego/Dockerfile.cpu -t verletrobotics/ego-worker-v2:latest .
+# ============================================================================
+
+# === BUILD STAGE: ffmpeg 7.1 + Rust binaries ===
+FROM ubuntu:24.04 AS builder
+
+ENV DEBIAN_FRONTEND=noninteractive
+
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    build-essential pkg-config git curl ca-certificates \
+    libzstd-dev clang libclang-dev nasm yasm libx264-dev \
+    && rm -rf /var/lib/apt/lists/*
+
+# Build ffmpeg 7.1 shared libs
+RUN git clone --depth 1 --branch n7.1 https://github.com/FFmpeg/FFmpeg.git /tmp/FFmpeg \
+    && cd /tmp/FFmpeg \
+    && ./configure \
+        --prefix=/usr/local \
+        --enable-shared \
+        --disable-static \
+        --disable-doc \
+        --disable-programs \
+        --enable-gpl \
+        --enable-nonfree \
+        --enable-libx264 \
+    && make -j"$(nproc)" \
+    && make install \
+    && ldconfig \
+    && rm -rf /tmp/FFmpeg
+
+# Install Rust
+RUN curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y
+ENV PATH="/root/.cargo/bin:${PATH}"
+
+# Copy Rust workspace (from monorepo layout)
+COPY ego-recorder/rust/ /build/ego-recorder/rust/
+
+# Build binaries
+ENV PKG_CONFIG_PATH=/usr/local/lib/pkgconfig
+ENV LIBCLANG_PATH=/usr/lib/llvm-18/lib
+RUN cd /build/ego-recorder/rust \
+    && cargo build --release -p ego-convert -p ego-qc
+
+# === RUNTIME STAGE ===
+FROM ubuntu:24.04
+
+ENV DEBIAN_FRONTEND=noninteractive
+
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    python3 python3-pip \
+    libzstd1 libx264-164 ca-certificates curl wget \
+    libegl1 libgles2 libgl1 \
+    libglib2.0-0 ffmpeg \
+    && rm -rf /var/lib/apt/lists/*
+
+# Copy ffmpeg shared libraries from builder
+COPY --from=builder /usr/local/lib/libav*.so* /usr/local/lib/
+COPY --from=builder /usr/local/lib/libsw*.so* /usr/local/lib/
+COPY --from=builder /usr/local/lib/libpostproc*.so* /usr/local/lib/
+RUN ldconfig
+
+# Copy Rust binaries
+COPY --from=builder /build/ego-recorder/rust/target/release/ego-convert /usr/local/bin/
+COPY --from=builder /build/ego-recorder/rust/target/release/ego-qc /usr/local/bin/
+
+# Python deps
+COPY deploy/ego/requirements.txt /tmp/requirements.txt
+RUN pip3 install --break-system-packages --no-cache-dir -r /tmp/requirements.txt \
+    && rm /tmp/requirements.txt
+
+# Rerun SDK + deps for RRD export worker (rerun-sdk is ~100MB, needs longer timeout)
+RUN PIP_DEFAULT_TIMEOUT=600 pip3 install --break-system-packages --no-cache-dir --retries 5 \
+    numpy h5py \
+    && PIP_DEFAULT_TIMEOUT=600 pip3 install --break-system-packages --no-cache-dir --retries 5 \
+    rerun-sdk>=0.22
+
+# MediaPipe + OpenCV for intervals worker
+RUN pip3 install --break-system-packages --no-cache-dir \
+    mediapipe>=0.10 opencv-python-headless>=4.10
+
+# Copy backend code (workers need the full backend for models/repos/config)
+COPY backend/ /app/backend/
+
+# Entrypoint
+COPY deploy/ego/entrypoint.sh /app/entrypoint.sh
+RUN chmod +x /app/entrypoint.sh
+
+ENV SCRATCH_DIR=/runpod-volume
+ENV LD_LIBRARY_PATH=/usr/local/lib
+ENV PYTHONPATH=/app/backend
+
+WORKDIR /app
+ENTRYPOINT ["/app/entrypoint.sh"]

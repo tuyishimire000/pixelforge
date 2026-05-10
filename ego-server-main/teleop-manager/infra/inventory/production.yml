@@ -1,0 +1,42 @@
+---
+all:
+  vars:
+    ansible_user: verlet
+    ansible_python_interpreter: /usr/bin/python3
+  children:
+    facility:
+      hosts: {}
+    station:
+      # IP convention: station-rw-NN → 192.168.1.NN
+      hosts:
+        station-rw-01:
+          ansible_host: 100.73.35.49
+          station_lan_ip: 192.168.1.1
+          station_tailscale_ip: 100.73.35.49
+        station-rw-02:
+          ansible_host: 100.77.97.41
+          station_lan_ip: 192.168.1.2
+          station_tailscale_ip: 100.77.97.41
+    ego:
+      hosts:
+        ego-rw-pi-01:
+          ansible_host: 100.104.108.100
+          ego_setup_app: false
+          ego_setup_headless: false
+          ego_setup_tailscale: false
+          ego_setup_pi_uploader: true
+          common_packages:
+          - curl
+          - git
+          - ca-certificates
+          - python3
+          - python3-pip
+          - gnupg
+        ego-rw-01:
+          ansible_host: 192.168.1.115
+        ego-rw-02:
+          ansible_host: 192.168.1.115
+        ego-rw-03:
+          ansible_host: 192.168.1.115
+        ego-rw-04:
+          ansible_host: 192.168.1.115

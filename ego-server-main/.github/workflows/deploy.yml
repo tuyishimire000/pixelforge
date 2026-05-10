@@ -1,0 +1,68 @@
+name: Deploy
+
+# Runs after Railway auto-deploys via GitHub integration.
+# Validates the deployment with smoke tests and notifies Slack.
+#
+# Railway watches:
+#   - main branch    → production project
+#   - staging branch → staging project
+
+on:
+  push:
+    branches: [main, staging]
+
+jobs:
+  smoke-test:
+    runs-on: ubuntu-latest
+    outputs:
+      target: ${{ steps.env.outputs.target }}
+      base_url: ${{ steps.env.outputs.base_url }}
+      result: ${{ steps.smoke.outcome }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Determine target environment
+        id: env
+        run: |
+          if [ "${{ github.ref_name }}" = "main" ]; then
+            echo "target=production" >> "$GITHUB_OUTPUT"
+            echo "base_url=https://api.verlet.co" >> "$GITHUB_OUTPUT"
+          else
+            echo "target=staging" >> "$GITHUB_OUTPUT"
+            echo "base_url=https://staging-api.verlet.co" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Run smoke tests
+        id: smoke
+        run: |
+          chmod +x teleop-manager/scripts/smoke-test.sh
+          teleop-manager/scripts/smoke-test.sh \
+            "${{ steps.env.outputs.base_url }}" \
+            "${{ github.sha }}"
+
+  notify:
+    runs-on: ubuntu-latest
+    needs: smoke-test
+    if: always()
+    steps:
+      - name: Notify Slack
+        if: env.SLACK_WEBHOOK_URL != ''
+        uses: slackapi/slack-github-action@v2.0.0
+        env:
+          SLACK_WEBHOOK_URL: ${{ secrets.SLACK_WEBHOOK_URL }}
+        with:
+          webhook: ${{ secrets.SLACK_WEBHOOK_URL }}
+          webhook-type: incoming-webhook
+          payload: |
+            {
+              "text": "${{ needs.smoke-test.outputs.result == 'success' && ':white_check_mark:' || ':x:' }} Deploy to *${{ needs.smoke-test.outputs.target }}*",
+              "blocks": [
+                {
+                  "type": "section",
+                  "text": {
+                    "type": "mrkdwn",
+                    "text": "${{ needs.smoke-test.outputs.result == 'success' && ':white_check_mark:' || ':x:' }} *Deploy to ${{ needs.smoke-test.outputs.target }}* — ${{ needs.smoke-test.outputs.result == 'success' && 'smoke tests passed' || 'SMOKE TESTS FAILED' }}\n\n*Commit:* `${{ github.sha }}`\n*Author:* ${{ github.actor }}\n*Message:* ${{ github.event.head_commit.message }}\n\n<${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}|View workflow run>"
+                  }
+                }
+              ]
+            }

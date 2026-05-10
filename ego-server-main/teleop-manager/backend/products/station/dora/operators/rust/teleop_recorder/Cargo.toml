@@ -1,0 +1,59 @@
+[package]
+name = "teleop_recorder"
+version = "0.1.0"
+edition = "2021"
+description = "High-performance recording library for teleop datasets (LeRobot v2.1 format)"
+
+[lib]
+name = "teleop_recorder"
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+# PyO3 for Python bindings (extension-module enabled via feature flag, not here, so tests can link)
+pyo3 = { version = "0.23" }
+
+# Video encoding
+ffmpeg-next = "7.0"
+
+# JPEG decoding (replaces ImageMagick dependency)
+image = { version = "0.25", default-features = false, features = ["jpeg"] }
+
+# Parquet writing with Apache Arrow
+arrow = { version = "53", default-features = false, features = ["prettyprint"] }
+parquet = { version = "53", features = ["snap"] }
+
+# Lock-free queues and concurrency
+crossbeam = "0.8"
+parking_lot = "0.12"
+rayon = "1.10"
+
+# Memory-mapped files for temp storage
+memmap2 = "0.9"
+tempfile = "3.10"
+
+# Serialization for metadata
+serde = { version = "1.0", features = ["derive"] }
+serde_json = "1.0"
+
+# Error handling
+thiserror = "1.0"
+anyhow = "1.0"
+
+# Time handling
+chrono = { version = "0.4", features = ["serde"] }
+
+# Logging
+tracing = "0.1"
+
+[build-dependencies]
+pyo3-build-config = "0.23"
+
+[profile.release]
+lto = true
+codegen-units = 1
+opt-level = 3
+
+[features]
+default = []
+# Enable this feature when building with maturin
+extension-module = ["pyo3/extension-module"]

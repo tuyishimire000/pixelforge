@@ -1,0 +1,138 @@
+# Full-stack smoke test dataflow — single arm with dummy nodes (no hardware required)
+#
+# Includes: dummy robots, dummy cameras, teleop controller, control node, recorder node.
+# Designed for integration testing of the IPC protocol and dataflow wiring.
+# Production dataflows are generated dynamically by the station app.
+#
+# Usage:
+#   dora start test_full_stack.yaml
+
+nodes:
+  # ============================================================================
+  # Robot Nodes (dummy — no hardware)
+  # ============================================================================
+
+  # Simulated leader arm
+  - id: leader
+    path: ../operators/python/dummy_robot.py
+    inputs:
+      tick: dora/timer/millis/16
+      recording_status: recorder/status
+    outputs:
+      - joint_state
+      - gripper_state
+      - button_state
+    env:
+      DUMMY_ROBOT_NAME: "leader"
+      DUMMY_RATE_HZ: "60"
+      DUMMY_IS_LEADER: "true"
+      DUMMY_MOTION_AMPLITUDE: "0.3"
+      DUMMY_MOTION_FREQUENCY: "0.2"
+
+  # Simulated follower arm
+  - id: follower
+    path: ../operators/python/dummy_robot.py
+    inputs:
+      tick: dora/timer/millis/16
+      command: teleop_controller/command
+      recording_status: recorder/status
+    outputs:
+      - joint_state
+    env:
+      DUMMY_ROBOT_NAME: "follower"
+      DUMMY_RATE_HZ: "60"
+      DUMMY_IS_LEADER: "false"
+
+  # ============================================================================
+  # Teleop Controller
+  # ============================================================================
+
+  - id: teleop_controller
+    path: ../operators/python/teleop_controller.py
+    inputs:
+      tick: dora/timer/millis/16
+      leader_joints: leader/joint_state
+      leader_gripper: leader/gripper_state
+      leader_buttons: leader/button_state
+      follower_joints: follower/joint_state
+      teleop_control: control/teleop_control
+    outputs:
+      - command
+      - status
+    env:
+      TELEOP_CONTROL_RATE: "60"
+      TELEOP_ARM_JOINTS: "6"
+      TELEOP_ENABLE_ON_START: "true"
+
+  # ============================================================================
+  # Camera Nodes (dummy — synthetic JPEG frames)
+  # ============================================================================
+
+  - id: camera_wrist
+    path: ../operators/python/dummy_camera_node.py
+    inputs:
+      tick: dora/timer/millis/33
+    outputs:
+      - frame
+    env:
+      CAMERA_NAME: "wrist"
+      CAMERA_WIDTH: "640"
+      CAMERA_HEIGHT: "480"
+      CAMERA_FPS: "30"
+      CAMERA_JPEG_QUALITY: "50"
+
+  - id: camera_env1
+    path: ../operators/python/dummy_camera_node.py
+    inputs:
+      tick: dora/timer/millis/33
+    outputs:
+      - frame
+    env:
+      CAMERA_NAME: "env1"
+      CAMERA_WIDTH: "640"
+      CAMERA_HEIGHT: "480"
+      CAMERA_FPS: "30"
+      CAMERA_JPEG_QUALITY: "50"
+
+  # ============================================================================
+  # Control Node — GUI IPC bridge with lease management
+  # ============================================================================
+
+  - id: control
+    path: ../operators/python/control_node.py
+    inputs:
+      tick: dora/timer/millis/100
+      teleop_status: teleop_controller/status
+      recording_status: recorder/status
+      follower_joints: follower/joint_state
+      command: teleop_controller/command
+      camera_wrist: camera_wrist/frame
+      camera_env1: camera_env1/frame
+    outputs:
+      - control
+      - teleop_control
+      - gui_status
+    env:
+      CONTROL_SOCKET_PATH: "/tmp/dora_teleop_control.sock"
+      FORWARD_ROBOT_DATA: "true"
+      LEASE_TTL_SECS: "0"
+
+  # ============================================================================
+  # Recorder Node (uses existing recorder_node.py — may fail gracefully
+  # if Rust recorder is not built, which is acceptable for IPC testing)
+  # ============================================================================
+
+  - id: recorder
+    path: ../operators/python/recorder_node.py
+    inputs:
+      control: control/control
+      follower_joints: follower/joint_state
+      command: teleop_controller/command
+      camera_wrist: camera_wrist/frame
+      camera_env1: camera_env1/frame
+    outputs:
+      - status
+    env:
+      RECORDER_DEFAULT_TASK: "integration test"
+      RECORDER_BIMANUAL: "false"
+      RECORDER_FPS: "30"

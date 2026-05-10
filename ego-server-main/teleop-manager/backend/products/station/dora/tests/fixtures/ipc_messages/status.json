@@ -1,0 +1,25 @@
+{
+  "v": 1,
+  "id": null,
+  "ts": 1706886415000,
+  "type": "status",
+  "recording": {
+    "state": "recording",
+    "is_recording": true,
+    "episode_index": 5,
+    "dataset_path": "/data/recordings/pick_and_place",
+    "frame_count": 1423,
+    "duration_secs": 47.43,
+    "memory_mb": 256.8,
+    "state_count": 2846,
+    "action_count": 2845,
+    "encoding_progress": null
+  },
+  "teleop": {
+    "enabled": true,
+    "leader_connected": true,
+    "follower_connected": true,
+    "tracking_error": 0.0032
+  },
+  "timestamp_ns": 1706886415000000000
+}

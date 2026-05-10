@@ -1,0 +1,97 @@
+---
+- name: Rotate MinIO service account credentials
+  hosts: facility
+  become: true
+  serial: 1
+
+  vars_prompt:
+    - name: confirm_rotate
+      prompt: "This will rotate MinIO service credentials. Type 'yes' to continue"
+      private: false
+
+  tasks:
+    - name: Abort if not confirmed
+      ansible.builtin.fail:
+        msg: "Credential rotation aborted."
+      when: confirm_rotate != 'yes'
+
+    - name: Read current access key from .env.production
+      ansible.builtin.shell:
+        cmd: grep '^MINIO_ACCESS_KEY=' {{ teleop_root }}/.env.production | cut -d= -f2
+      register: current_access_key
+      changed_when: false
+
+    - name: Generate new service account credentials
+      ansible.builtin.set_fact:
+        new_svc_access_key: "svc-{{ lookup('ansible.builtin.password', '/dev/null chars=ascii_lowercase,digits length=16') }}"
+        new_svc_secret_key: "{{ lookup('ansible.builtin.password', '/dev/null chars=ascii_letters,digits length=32') }}"
+
+    - name: Create new MinIO service account via mc
+      ansible.builtin.command:
+        cmd: >-
+          mc admin user svcacct add
+          myminio {{ minio_root_user }}
+          --access-key '{{ new_svc_access_key }}'
+          --secret-key '{{ new_svc_secret_key }}'
+      environment:
+        MC_HOST_myminio: "http://{{ minio_root_user }}:{{ minio_root_password }}@127.0.0.1:{{ minio_host_port }}"
+      register: svcacct_create
+      changed_when: true
+      no_log: true
+
+    - name: Verify new service account
+      ansible.builtin.command:
+        cmd: >-
+          mc alias set svc-test
+          http://127.0.0.1:{{ minio_host_port }}
+          {{ new_svc_access_key }}
+          {{ new_svc_secret_key }}
+      register: svc_verify
+      changed_when: false
+      no_log: true
+
+    - name: Update .env.production with new credentials
+      ansible.builtin.lineinfile:
+        path: "{{ teleop_root }}/.env.production"
+        regexp: "^{{ item.key }}="
+        line: "{{ item.key }}={{ item.value }}"
+      loop:
+        - { key: "MINIO_ACCESS_KEY", value: "{{ new_svc_access_key }}" }
+        - { key: "MINIO_SECRET_KEY", value: "{{ new_svc_secret_key }}" }
+      no_log: true
+
+    - name: Restart facility stack with new credentials
+      community.docker.docker_compose_v2:
+        project_src: "{{ teleop_root }}"
+        project_name: "{{ facility_docker_project }}"
+        files:
+          - docker-compose.minio.yml
+          - .docker-compose.minio.production.yml
+        profiles:
+          - facility
+        state: present
+        recreate: always
+
+    - name: Verify facility API still healthy after restart
+      ansible.builtin.uri:
+        url: "http://127.0.0.1:{{ facility_api_port | default(8100) }}/health"
+        method: GET
+        status_code: 200
+      retries: 10
+      delay: 3
+      register: post_rotate_health
+      until: post_rotate_health.status == 200
+
+    - name: Remove old service account
+      ansible.builtin.command:
+        cmd: >-
+          mc admin user svcacct rm myminio --access-key {{ current_access_key.stdout }}
+      environment:
+        MC_HOST_myminio: "http://{{ minio_root_user }}:{{ minio_root_password }}@127.0.0.1:{{ minio_host_port }}"
+      changed_when: true
+      no_log: true
+      when: current_access_key.stdout != new_svc_access_key
+
+    - name: Credential rotation complete
+      ansible.builtin.debug:
+        msg: "Credentials rotated successfully for {{ inventory_hostname }}."

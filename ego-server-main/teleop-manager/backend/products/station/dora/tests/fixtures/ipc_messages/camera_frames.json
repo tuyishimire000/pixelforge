@@ -1,0 +1,22 @@
+{
+  "v": 1,
+  "id": null,
+  "ts": 1706886416000,
+  "type": "camera_frames",
+  "frames": [
+    {
+      "camera": "wrist",
+      "image": "data:image/jpeg;base64,/9j/4AAQSkZJRg==",
+      "width": 640,
+      "height": 480,
+      "fps": 30
+    },
+    {
+      "camera": "env1",
+      "image": "data:image/jpeg;base64,/9j/4AAQSkZJRg==",
+      "width": 640,
+      "height": 480,
+      "fps": 30
+    }
+  ]
+}

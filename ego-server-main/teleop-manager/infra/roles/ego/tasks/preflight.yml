@@ -1,0 +1,28 @@
+---
+- name: Assert ego_repo_url is defined (headless mode)
+  ansible.builtin.assert:
+    that:
+      - ego_repo_url is defined
+      - ego_repo_url | length > 0
+    fail_msg: >-
+      ego_repo_url must be set in group_vars/ego/vars.yml or --extra-vars.
+  when: ego_setup_headless | bool
+
+- name: Install ego system packages
+  ansible.builtin.apt:
+    name: "{{ ego_system_packages }}"
+    state: present
+    update_cache: true
+    cache_valid_time: 3600
+
+- name: Install Tauri system packages
+  ansible.builtin.apt:
+    name: "{{ ego_tauri_packages }}"
+    state: present
+  when: ego_setup_app | bool
+
+- name: Install GUI packages
+  ansible.builtin.apt:
+    name: "{{ ego_gui_packages }}"
+    state: present
+  when: ego_with_gui | default(false) | bool

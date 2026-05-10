@@ -1,0 +1,34 @@
+[project]
+name = "teleop-dora"
+version = "0.1.0"
+description = "Dora dataflow operators for I2RT teleop"
+requires-python = ">=3.10"
+
+dependencies = [
+    "dora-rs>=0.4.1",
+    "pyarrow>=14.0.0",
+    "numpy>=1.24.0",
+    "opencv-python>=4.8.0",
+    "pydantic>=2.0.0",
+    # I2RT SDK for robot communication
+    "i2rt",
+    # RealSense camera support
+    "pyrealsense2>=2.56.5.9235",
+    # Rust high-performance recorder (PyO3/maturin)
+    "teleop-recorder",
+]
+
+[project.optional-dependencies]
+dev = [
+    "pytest>=7.0.0",
+    "black>=23.0.0",
+    "ruff>=0.1.0",
+]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = [".."]
+
+[tool.uv.sources]
+i2rt = { git = "https://github.com/i2rt-robotics/i2rt.git" }
+teleop-recorder = { path = "operators/rust/teleop_recorder", editable = true }

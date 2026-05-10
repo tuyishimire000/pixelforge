@@ -1,0 +1,6 @@
+[submodule "teleop-manager/ego-recorder"]
+	path = teleop-manager/ego-recorder
+	url = https://github.com/verlet-robotics/ego-recorder.git
+[submodule "teleop-manager/verlet-cli"]
+	path = teleop-manager/verlet-cli
+	url = https://github.com/verlet-robotics/verlet-cli.git

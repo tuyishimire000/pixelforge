@@ -1,0 +1,27 @@
+---
+- name: daemon-reload
+  ansible.builtin.systemd:
+    daemon_reload: true
+
+- name: restart ego-recorder
+  ansible.builtin.systemd:
+    name: ego-recorder
+    state: restarted
+
+- name: restart ego-uploader
+  ansible.builtin.systemd:
+    name: ego-uploader
+    state: restarted
+
+- name: restart ego-pi-uploader
+  ansible.builtin.systemd:
+    name: ego-pi-uploader
+    state: restarted
+
+- name: udevadm reload
+  ansible.builtin.shell: udevadm control --reload-rules && udevadm trigger
+  changed_when: true
+
+- name: ldconfig
+  ansible.builtin.command: ldconfig
+  changed_when: true

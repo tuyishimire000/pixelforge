@@ -1,0 +1,47 @@
+---
+- name: Update apt cache
+  ansible.builtin.apt:
+    update_cache: true
+    cache_valid_time: 3600
+
+- name: Upgrade all packages
+  ansible.builtin.apt:
+    upgrade: dist
+  when: common_upgrade | bool
+
+- name: Install common packages
+  ansible.builtin.apt:
+    name: "{{ common_packages }}"
+    state: present
+
+- name: Ensure ansible_user exists with correct password
+  ansible.builtin.user:
+    name: "{{ ansible_user }}"
+    password: "{{ ansible_become_password | password_hash('sha512', 'verlet_salt_fixed') }}"
+    groups: sudo
+    append: true
+    shell: /bin/bash
+    update_password: always
+
+- name: Passwordless sudo for ansible_user
+  ansible.builtin.copy:
+    dest: "/etc/sudoers.d/{{ ansible_user }}"
+    content: "{{ ansible_user }} ALL=(ALL) NOPASSWD:ALL\n"
+    mode: "0440"
+    validate: "visudo -cf %s"
+
+- name: Find non-system users other than ansible_user
+  ansible.builtin.shell:
+    cmd: >-
+      awk -F: '$3 >= 1000 && $1 != "nobody" && $1 != "{{ ansible_user }}"
+      { print $1 }' /etc/passwd
+  register: extra_users
+  changed_when: false
+
+- name: Remove OEM/install users (keeps only {{ ansible_user }})
+  ansible.builtin.user:
+    name: "{{ item }}"
+    state: absent
+    remove: true
+  loop: "{{ extra_users.stdout_lines }}"
+  when: extra_users.stdout_lines | length > 0

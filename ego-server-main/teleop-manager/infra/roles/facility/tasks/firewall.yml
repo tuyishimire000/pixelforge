@@ -1,0 +1,50 @@
+---
+- name: Skip firewall configuration
+  ansible.builtin.debug:
+    msg: "UFW firewall configuration skipped (facility_ufw_enabled: false)"
+  when: not (facility_ufw_enabled | bool)
+
+- name: Configure UFW rules
+  when: facility_ufw_enabled | bool
+  block:
+    - name: Allow LAN to MinIO API
+      community.general.ufw:
+        rule: allow
+        from_ip: "{{ facility_lan_subnet }}"
+        to_ip: "{{ facility_lan_ip }}"
+        to_port: "{{ minio_host_port | string }}"
+        proto: tcp
+
+    - name: Allow LAN to MinIO Console
+      community.general.ufw:
+        rule: allow
+        from_ip: "{{ facility_lan_subnet }}"
+        to_ip: "{{ facility_lan_ip }}"
+        to_port: "{{ minio_console_host_port | string }}"
+        proto: tcp
+
+    - name: Allow LAN to Facility API
+      community.general.ufw:
+        rule: allow
+        from_ip: "{{ facility_lan_subnet }}"
+        to_ip: "{{ facility_lan_ip }}"
+        to_port: "{{ facility_api_port | string }}"
+        proto: tcp
+
+    - name: Allow Tailscale to MinIO API
+      community.general.ufw:
+        rule: allow
+        from_ip: 100.64.0.0/10
+        to_ip: "{{ facility_tailscale_ip }}"
+        to_port: "{{ minio_host_port | string }}"
+        proto: tcp
+      when: facility_tailscale_ip is defined
+
+    - name: Allow Tailscale to MinIO Console
+      community.general.ufw:
+        rule: allow
+        from_ip: 100.64.0.0/10
+        to_ip: "{{ facility_tailscale_ip }}"
+        to_port: "{{ minio_console_host_port | string }}"
+        proto: tcp
+      when: facility_tailscale_ip is defined

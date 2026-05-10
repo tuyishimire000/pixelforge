@@ -1,0 +1,98 @@
+---
+- name: Check for RealSense cameras (USB)
+  ansible.builtin.command: lsusb
+  register: lsusb_output
+  changed_when: false
+  failed_when: false
+
+- name: Detect Intel RealSense devices
+  ansible.builtin.set_fact:
+    realsense_detected: "{{ '8086' in lsusb_output.stdout }}"
+
+# --- Headless verification ---
+- name: Test ego-recorder binary
+  ansible.builtin.command: ego-recorder --help
+  register: ego_help
+  changed_when: false
+  failed_when: ego_help.rc != 0
+  when: ego_setup_headless | bool
+
+- name: Check ego-recorder service status
+  ansible.builtin.systemd:
+    name: ego-recorder
+  register: ego_service_status
+  failed_when: false
+  when: ego_setup_headless | bool
+
+- name: Check ego-uploader service status
+  ansible.builtin.systemd:
+    name: ego-uploader
+  register: uploader_service_status
+  when: ego_setup_headless | bool and ego_setup_uploader | bool
+  failed_when: false
+
+# --- Pi uploader verification ---
+- name: Check ego-pi-uploader service status
+  ansible.builtin.systemd:
+    name: ego-pi-uploader
+  register: pi_uploader_service_status
+  failed_when: false
+  when: ego_setup_pi_uploader | default(false) | bool
+
+- name: Check USB drive detection
+  ansible.builtin.command: blkid -L {{ ego_pi_drive_label | default('ego-data') }}
+  register: pi_drive_check
+  changed_when: false
+  failed_when: false
+  when: ego_setup_pi_uploader | default(false) | bool
+
+- name: Check API connectivity (Pi uploader)
+  ansible.builtin.uri:
+    url: "{{ teleop_api_url }}/health"
+    method: GET
+    status_code: 200
+    timeout: 10
+  register: pi_api_check
+  failed_when: false
+  when: ego_setup_pi_uploader | default(false) | bool
+
+# --- App verification ---
+- name: Check ego-recorder-app binary
+  ansible.builtin.command: ego-recorder-app --version
+  register: ego_app_check
+  changed_when: false
+  failed_when: false
+  when: ego_setup_app | bool
+
+- name: Check API connectivity
+  ansible.builtin.uri:
+    url: "{{ teleop_api_url }}/health"
+    method: GET
+    status_code: 200
+    timeout: 10
+  register: api_check
+  failed_when: false
+  when: ego_setup_app | bool
+
+# --- Summary ---
+- name: Ego verification summary
+  ansible.builtin.debug:
+    msg: |
+      Ego device {{ inventory_hostname }} verification:
+        RealSense camera: {{ 'detected' if realsense_detected else 'NOT DETECTED' }}
+      {% if ego_setup_app | bool %}
+        ego-recorder-app: {{ 'installed' if ego_app_check.rc | default(1) == 0 else 'NOT INSTALLED' }}
+        API connectivity: {{ 'reachable' if api_check.status | default(0) == 200 else 'UNREACHABLE' }}
+        Profile: {{ ego_profile }}
+      {% endif %}
+      {% if ego_setup_headless | bool %}
+        ego-recorder binary: {{ 'OK' if ego_help.rc | default(1) == 0 else 'MISSING' }}
+        ego-recorder service: {{ ego_service_status.status.ActiveState | default('unknown') }}
+        ego-uploader service: {{ uploader_service_status.status.ActiveState | default('N/A') }}
+      {% endif %}
+      {% if ego_setup_pi_uploader | default(false) | bool %}
+        ego-pi-uploader service: {{ pi_uploader_service_status.status.ActiveState | default('unknown') }}
+        USB drive ({{ ego_pi_drive_label | default('ego-data') }}): {{ 'detected' if pi_drive_check.rc | default(1) == 0 else 'NOT DETECTED' }}
+        API connectivity: {{ 'reachable' if pi_api_check.status | default(0) == 200 else 'UNREACHABLE' }}
+      {% endif %}
+        Data directory: {{ ego_recordings_dir if ego_setup_app | bool else ego_data_dir }}

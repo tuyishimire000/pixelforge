@@ -1,0 +1,61 @@
+---
+- name: Detect CAN interfaces
+  ansible.builtin.command: ip -br link show type can
+  register: can_detect
+  changed_when: false
+  failed_when: false
+
+- name: Register detected CAN interfaces
+  ansible.builtin.set_fact:
+    station_can_interfaces: "{{ can_detect.stdout_lines | map('split') | map('first') | list }}"
+  when: can_detect.stdout | length > 0
+
+- name: Display detected CAN interfaces
+  ansible.builtin.debug:
+    msg: "Detected CAN interfaces: {{ station_can_interfaces | default([]) }}"
+
+- name: Bring up CAN interfaces
+  ansible.builtin.command: >-
+    ip link set {{ item }} up type can bitrate {{ station_can_bitrate }}
+  loop: "{{ station_can_interfaces }}"
+  when: station_can_interfaces | length > 0
+  changed_when: true
+  failed_when: false
+
+- name: Template teleop-can systemd service
+  ansible.builtin.template:
+    src: teleop-can.service.j2
+    dest: /etc/systemd/system/teleop-can.service
+    owner: root
+    group: root
+    mode: "0644"
+  when: station_can_interfaces | length > 0
+  notify:
+    - daemon-reload
+    - restart teleop-can
+
+- name: Install USB camera access udev rule
+  ansible.builtin.copy:
+    src: "{{ teleop_root }}/frontend/station/udev/99-teleop-usb-access.rules"
+    dest: /etc/udev/rules.d/99-teleop-usb-access.rules
+    owner: root
+    group: root
+    mode: "0644"
+    remote_src: true
+  notify: udevadm reload
+
+- name: Add user to video and plugdev groups
+  ansible.builtin.user:
+    name: "{{ ansible_user }}"
+    groups: video,plugdev
+    append: true
+
+- name: Detect video devices
+  ansible.builtin.command: v4l2-ctl --list-devices
+  register: camera_detect
+  changed_when: false
+  failed_when: false
+
+- name: Display detected cameras
+  ansible.builtin.debug:
+    msg: "{{ camera_detect.stdout | default('No cameras detected') }}"

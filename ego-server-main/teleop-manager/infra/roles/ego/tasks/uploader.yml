@@ -1,0 +1,75 @@
+---
+- name: Assert R2 credentials are defined
+  ansible.builtin.assert:
+    that:
+      - r2_endpoint_url is defined
+      - r2_endpoint_url != 'CHANGEME'
+      - r2_access_key_id is defined
+      - r2_access_key_id != 'CHANGEME'
+      - r2_secret_access_key is defined
+      - r2_secret_access_key != 'CHANGEME'
+    fail_msg: >-
+      R2 credentials must be set in inventory/group_vars/all/vault.yml (encrypted).
+
+- name: Create uploader directory
+  ansible.builtin.file:
+    path: /opt/ego-uploader
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+
+- name: Copy uploader Python files
+  ansible.builtin.copy:
+    src: "{{ ego_root }}/python/{{ item }}"
+    dest: "/opt/ego-uploader/{{ item }}"
+    owner: root
+    group: root
+    mode: "0644"
+    remote_src: true
+  loop:
+    - ego_uploader.py
+    - egorec_header.py
+
+- name: Create uploader Python venv
+  ansible.builtin.command:
+    cmd: python3 -m venv /opt/ego-uploader/venv
+    creates: /opt/ego-uploader/venv/bin/python3
+
+- name: Install uploader Python dependencies
+  ansible.builtin.pip:
+    requirements: "{{ ego_root }}/python/requirements.txt"
+    virtualenv: /opt/ego-uploader/venv
+
+- name: Template upload config
+  ansible.builtin.template:
+    src: upload_config.toml.j2
+    dest: /etc/ego-recorder/upload_config.toml
+    owner: root
+    group: root
+    mode: "0644"
+
+- name: Template R2 credentials environment file
+  ansible.builtin.template:
+    src: ego-env.j2
+    dest: /etc/ego-recorder/.env
+    owner: root
+    group: root
+    mode: "0600"
+
+- name: Template ego-uploader systemd service
+  ansible.builtin.template:
+    src: ego-uploader.service.j2
+    dest: /etc/systemd/system/ego-uploader.service
+    owner: root
+    group: root
+    mode: "0644"
+  notify:
+    - daemon-reload
+    - restart ego-uploader
+
+- name: Enable ego-uploader service
+  ansible.builtin.systemd:
+    name: ego-uploader
+    enabled: true
+    daemon_reload: true

@@ -1,0 +1,64 @@
+---
+# --- Ego app (Tauri desktop) ---
+ego_setup_app: true
+ego_profile: production
+ego_recordings_dir: "/home/{{ ansible_user }}/Documents/ego-recordings"
+ego_r2_bucket_name: ego-data-verlet
+
+# --- Headless recorder (C++ binary + systemd) ---
+ego_setup_headless: false
+ego_setup_uploader: true
+ego_h264_crf: 23
+ego_disk_min_mb: 1000
+ego_data_dir: /var/lib/ego-recorder/recordings
+ego_root: /opt/ego-recorder
+ego_warmup_frames: 30
+ego_queue_size: 4
+ego_laser_power: -1  # -1 = camera default (360). Reduce to ~150 for better thermal stability.
+# ego_repo_url: git@github.com:verlet-robotics/ego-recorder.git
+# ego_repo_branch: main
+
+# --- Pi USB bulk uploader (Raspberry Pi) ---
+ego_setup_pi_uploader: false
+ego_pi_drive_label: ego-data
+ego_pi_mount_point: /mnt/ego-data
+ego_pi_poll_interval: 30
+ego_pi_cooldown_interval: 300
+
+# --- Tailscale ---
+ego_setup_tailscale: true
+
+# --- System packages (always installed) ---
+ego_system_packages:
+  - build-essential
+  - cmake
+  - pkg-config
+  - git
+  - curl
+  - ca-certificates
+  - libzstd-dev
+  - libturbojpeg0-dev
+  - libssl-dev
+  - libavcodec-dev
+  - libavutil-dev
+  - libswscale-dev
+  - espeak-ng
+  - libsystemd-dev
+  - python3
+  - python3-pip
+  - python3-venv
+  - usbutils
+
+# Tauri 2 system deps (installed when ego_setup_app is true)
+ego_tauri_packages:
+  - libwebkit2gtk-4.1-dev
+  - libayatana-appindicator3-dev
+  - librsvg2-dev
+  - libgtk-3-dev
+  - libudev-dev
+  - clang
+  - ffmpeg
+
+ego_gui_packages:
+  - libglfw3-dev
+  - libopengl-dev

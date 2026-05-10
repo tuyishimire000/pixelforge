@@ -1,0 +1,7 @@
+# Showcase environment variables (Cloudflare Workers .dev.vars)
+
+# Must match the backend's TELEOP_JWT_SECRET so showcase JWTs are verifiable
+JWT_SECRET=change-me-in-production
+
+# Backend API URL (teleop-manager central API)
+SHOWCASE_API_URL=https://api.verlet.co

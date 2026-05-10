@@ -1,0 +1,117 @@
+name: Quality Gates
+
+on:
+  push:
+    branches: ["**"]
+  pull_request:
+    branches: [main]
+
+jobs:
+  quality-gates:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: teleop-manager/backend
+
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: test
+          POSTGRES_PASSWORD: test
+          POSTGRES_DB: teleop_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U test -d teleop_test"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.11
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@v4
+
+      - name: Cache uv
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/uv
+          key: uv-${{ runner.os }}-${{ hashFiles('teleop-manager/backend/uv.lock') }}
+          restore-keys: uv-${{ runner.os }}-
+
+      - name: Install dependencies
+        run: uv sync --frozen --extra dev
+
+      - name: Lint (ruff check)
+        run: uv run ruff check .
+        continue-on-error: true
+
+      - name: Format check (ruff format)
+        run: uv run ruff format --check .
+        continue-on-error: true
+
+      - name: Architectural boundaries (lint-imports)
+        run: PYTHONPATH=. uv run lint-imports
+
+      - name: Test suite (pytest + coverage)
+        env:
+          TELEOP_TEST_DATABASE_URL: postgresql+asyncpg://test:test@localhost:5432/teleop_test
+          TELEOP_RATE_LIMIT_ENABLED: "false"
+        run: |
+          PYTHONPATH=. uv run python -m pytest tests/ -v --tb=short \
+            --cov=core --cov=services --cov=gateway --cov=worker \
+            --cov-report=term-missing --cov-report=xml
+
+      - name: Apply migrations (alembic upgrade head)
+        env:
+          TELEOP_DATABASE_URL: postgresql+asyncpg://test:test@localhost:5432/teleop_test
+        run: PYTHONPATH=. uv run alembic -c alembic.ini upgrade head
+
+      - name: Schema drift check (alembic autogenerate)
+        env:
+          TELEOP_DATABASE_URL: postgresql+asyncpg://test:test@localhost:5432/teleop_test
+        run: |
+          PYTHONPATH=. uv run alembic -c alembic.ini check 2>&1 || {
+            echo "::warning::Schema drift detected — run 'alembic revision --autogenerate' locally"
+          }
+
+      - name: Security audit (pip-audit)
+        run: uv run pip-audit
+        continue-on-error: true
+
+  dora-tests:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: teleop-manager/backend
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - uses: astral-sh/setup-uv@v4
+
+      - name: Cache uv
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/uv
+          key: uv-dora-${{ runner.os }}-${{ hashFiles('teleop-manager/backend/uv.lock') }}
+          restore-keys: uv-dora-${{ runner.os }}-
+
+      - name: Install dependencies
+        run: uv sync --extra dev
+
+      - name: Run dora IPC schema tests
+        run: PYTHONPATH=. uv run python -m pytest products/station/dora/tests/test_ipc_schema.py -v
+        continue-on-error: true

@@ -1,0 +1,10 @@
+# 99-teleop-usb-access.rules
+# Install to: /etc/udev/rules.d/99-teleop-usb-access.rules
+#
+# Grant write access to USB device files so camera_node can issue
+# USBDEVFS_RESET ioctl to recover wedged cameras mid-session.
+# /dev/videoN access is handled by the plugdev group (user added in setup).
+
+# When a UVC interface appears, chmod the parent USB device for reset access
+ACTION=="add", SUBSYSTEM=="usb", ENV{DEVTYPE}=="usb_interface", ATTR{bInterfaceClass}=="0e", \
+    RUN+="/bin/sh -c 'dev=/sys$(dirname %p); chmod 0666 /dev/bus/usb/$(printf %%03d $(cat $dev/busnum))/$(printf %%03d $(cat $dev/devnum)) 2>/dev/null || true'"

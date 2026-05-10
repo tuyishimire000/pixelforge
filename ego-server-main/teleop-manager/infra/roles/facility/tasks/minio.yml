@@ -1,0 +1,59 @@
+---
+- name: Start MinIO via Docker Compose
+  community.docker.docker_compose_v2:
+    project_src: "{{ teleop_root }}"
+    project_name: "{{ facility_docker_project }}"
+    files:
+      - docker-compose.minio.yml
+      - .docker-compose.minio.production.yml
+    state: present
+    pull: missing
+  register: compose_result
+
+- name: Wait for MinIO to be healthy
+  ansible.builtin.uri:
+    url: "http://127.0.0.1:{{ minio_host_port }}/minio/health/live"
+    method: GET
+    status_code: 200
+  register: minio_health
+  retries: 10
+  delay: 3
+  until: minio_health.status == 200
+
+- name: Wait for minio-setup sidecar to complete
+  community.docker.docker_container_info:
+    name: "{{ facility_docker_project }}-minio-setup-1"
+  register: sidecar_info
+  retries: 20
+  delay: 3
+  until: >
+    sidecar_info.container is defined and
+    sidecar_info.container.State.Status == 'exited'
+
+- name: Verify sidecar exited successfully
+  ansible.builtin.assert:
+    that:
+      - sidecar_info.container.State.ExitCode == 0
+    fail_msg: >
+      MinIO setup sidecar failed with exit code {{ sidecar_info.container.State.ExitCode }}.
+      Check logs: docker logs {{ facility_docker_project }}-minio-setup-1
+
+- name: Install MinIO client (mc)
+  ansible.builtin.get_url:
+    url: https://dl.min.io/client/mc/release/linux-amd64/mc
+    dest: /usr/local/bin/mc
+    mode: "0755"
+  when: ansible_architecture == 'x86_64'
+
+- name: Verify service account via mc
+  ansible.builtin.command:
+    cmd: >-
+      mc alias set svc-verify
+      http://127.0.0.1:{{ minio_host_port }}
+      {{ minio_svc_access_key }}
+      {{ minio_svc_secret_key }}
+  register: mc_verify
+  changed_when: false
+  failed_when: mc_verify.rc != 0
+  no_log: true
+  when: ansible_architecture == 'x86_64'

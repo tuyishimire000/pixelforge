@@ -1,0 +1,16 @@
+---
+- name: Template environment file for ego app
+  ansible.builtin.template:
+    src: ego-env.profile.j2
+    dest: "{{ teleop_root }}/.env.{{ ego_profile }}"
+    owner: "{{ ansible_user }}"
+    group: "{{ ansible_user }}"
+    mode: "0600"
+
+- name: Create ego recordings directory
+  ansible.builtin.file:
+    path: "{{ ego_recordings_dir }}"
+    state: directory
+    owner: "{{ ansible_user }}"
+    group: "{{ ansible_user }}"
+    mode: "0755"

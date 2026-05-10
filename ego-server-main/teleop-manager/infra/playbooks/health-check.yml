@@ -1,0 +1,191 @@
+---
+- name: Health check — facility servers
+  hosts: facility
+  become: true
+  gather_facts: true
+
+  tasks:
+    - name: Check disk space
+      ansible.builtin.command: df -h /
+      register: disk_space
+      changed_when: false
+
+    - name: Check Tailscale status
+      ansible.builtin.command: tailscale status
+      register: ts_status
+      changed_when: false
+      failed_when: false
+
+    - name: Check MinIO health
+      ansible.builtin.uri:
+        url: "http://127.0.0.1:{{ minio_host_port | default(9000) }}/minio/health/live"
+        method: GET
+        status_code: 200
+      register: minio_health
+      failed_when: false
+
+    - name: Check Facility API health
+      ansible.builtin.uri:
+        url: "http://127.0.0.1:{{ facility_api_port | default(8100) }}/health"
+        method: GET
+        status_code: 200
+      register: facility_health
+      failed_when: false
+
+    - name: Check Docker containers
+      ansible.builtin.command:
+        argv:
+          - docker
+          - ps
+          - --format
+          - "table {{ '{{' }}.Names{{ '}}' }}\t{{ '{{' }}.Status{{ '}}' }}"
+      register: docker_ps
+      changed_when: false
+
+    - name: Facility health summary
+      ansible.builtin.debug:
+        msg: |
+          ── {{ inventory_hostname }} ──
+          Disk:          {{ disk_space.stdout_lines[1] | default('unknown') }}
+          Tailscale:     {{ 'connected' if ts_status.rc == 0 else 'DISCONNECTED' }}
+          MinIO:         {{ 'healthy' if minio_health.status | default(0) == 200 else 'UNHEALTHY' }}
+          Facility API:  {{ 'healthy' if facility_health.status | default(0) == 200 else 'UNHEALTHY' }}
+          Containers:
+          {{ docker_ps.stdout | default('none') | indent(4) }}
+
+- name: Health check — station PCs
+  hosts: station
+  become: true
+  gather_facts: true
+
+  tasks:
+    - name: Check disk space
+      ansible.builtin.command: df -h /
+      register: disk_space
+      changed_when: false
+
+    - name: Check Tailscale status
+      ansible.builtin.command: tailscale status
+      register: ts_status
+      changed_when: false
+      failed_when: false
+      when: station_setup_tailscale | default(true) | bool
+
+    - name: Check API connectivity
+      ansible.builtin.uri:
+        url: "{{ teleop_api_url }}/health"
+        method: GET
+        status_code: 200
+        timeout: 10
+      register: api_check
+      failed_when: false
+
+    - name: Station health summary
+      ansible.builtin.debug:
+        msg: |
+          ── {{ inventory_hostname }} ──
+          Disk:        {{ disk_space.stdout_lines[1] | default('unknown') }}
+          Tailscale:   {{ 'disabled' if not (station_setup_tailscale | default(true) | bool) else ('connected' if ts_status.rc | default(1) == 0 else 'DISCONNECTED') }}
+          API:         {{ 'reachable' if api_check.status | default(0) == 200 else 'UNREACHABLE' }}
+          Profile:     {{ station_profile | default('production') }}
+
+- name: Health check — ego devices
+  hosts: ego
+  become: true
+  gather_facts: true
+
+  tasks:
+    - name: Check disk space
+      ansible.builtin.command: df -h /
+      register: disk_space
+      changed_when: false
+
+    - name: Check Tailscale status
+      ansible.builtin.command: tailscale status
+      register: ts_status
+      changed_when: false
+      failed_when: false
+      when: ego_setup_tailscale | default(true) | bool
+
+    - name: Check API connectivity
+      ansible.builtin.uri:
+        url: "{{ teleop_api_url }}/health"
+        method: GET
+        status_code: 200
+        timeout: 10
+      register: api_check
+      failed_when: false
+      when: ego_setup_app | default(true) | bool
+
+    - name: Check ego-recorder-app installed
+      ansible.builtin.command: ego-recorder-app --version
+      register: ego_app_check
+      changed_when: false
+      failed_when: false
+      when: ego_setup_app | default(true) | bool
+
+    - name: Check ego-recorder service
+      ansible.builtin.systemd:
+        name: ego-recorder
+      register: ego_service
+      failed_when: false
+      when: ego_setup_headless | default(false) | bool
+
+    - name: Check ego-uploader service
+      ansible.builtin.systemd:
+        name: ego-uploader
+      register: uploader_service
+      failed_when: false
+      when: ego_setup_headless | default(false) | bool
+
+    - name: Check ego-pi-uploader service
+      ansible.builtin.systemd:
+        name: ego-pi-uploader
+      register: pi_uploader_service
+      failed_when: false
+      when: ego_setup_pi_uploader | default(false) | bool
+
+    - name: Check USB drive
+      ansible.builtin.command: blkid -L {{ ego_pi_drive_label | default('ego-data') }}
+      register: pi_drive
+      changed_when: false
+      failed_when: false
+      when: ego_setup_pi_uploader | default(false) | bool
+
+    - name: Count recordings (app mode)
+      ansible.builtin.find:
+        paths: "{{ ego_recordings_dir | default('/home/' + ansible_user + '/Documents/ego-recordings') }}"
+        patterns: "*.egorec"
+      register: app_recording_files
+      failed_when: false
+      when: ego_setup_app | default(true) | bool
+
+    - name: Count recordings (headless mode)
+      ansible.builtin.find:
+        paths: "{{ ego_data_dir | default('/var/lib/ego-recorder/recordings') }}"
+        patterns: "*.egorec"
+      register: headless_recording_files
+      failed_when: false
+      when: ego_setup_headless | default(false) | bool
+
+    - name: Ego health summary
+      ansible.builtin.debug:
+        msg: |
+          ── {{ inventory_hostname }} ──
+          Disk:            {{ disk_space.stdout_lines[1] | default('unknown') }}
+          Tailscale:       {{ 'disabled' if not (ego_setup_tailscale | default(true) | bool) else ('connected' if ts_status.rc | default(1) == 0 else 'DISCONNECTED') }}
+          {% if ego_setup_app | default(true) | bool %}
+          ego-recorder-app: {{ 'installed' if ego_app_check.rc | default(1) == 0 else 'NOT INSTALLED' }}
+          API:             {{ 'reachable' if api_check.status | default(0) == 200 else 'UNREACHABLE' }}
+          Profile:         {{ ego_profile | default('production') }}
+          Recordings:      {{ app_recording_files.matched | default(0) }} files
+          {% endif %}
+          {% if ego_setup_headless | default(false) | bool %}
+          ego-recorder:    {{ (ego_service.status | default({})).ActiveState | default('not-installed') }}
+          ego-uploader:    {{ (uploader_service.status | default({})).ActiveState | default('not-installed') }}
+          Recordings:      {{ headless_recording_files.matched | default(0) }} files
+          {% endif %}
+          {% if ego_setup_pi_uploader | default(false) | bool %}
+          ego-pi-uploader: {{ (pi_uploader_service.status | default({})).ActiveState | default('not-installed') }}
+          USB drive:       {{ 'detected' if pi_drive.rc | default(1) == 0 else 'NOT DETECTED' }}
+          {% endif %}

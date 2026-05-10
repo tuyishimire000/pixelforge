@@ -1,0 +1,17 @@
+---
+- name: reload nginx
+  ansible.builtin.service:
+    name: nginx
+    state: reloaded
+
+- name: restart facility stack
+  community.docker.docker_compose_v2:
+    project_src: "{{ teleop_root }}"
+    project_name: "{{ facility_docker_project }}"
+    files:
+      - docker-compose.minio.yml
+      - .docker-compose.minio.production.yml
+    profiles:
+      - facility
+    state: present
+    recreate: always

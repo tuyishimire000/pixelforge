@@ -1,0 +1,20 @@
+{
+  "name": "Tear Paper Towel",
+  "description": "Tear a paper towel from a roll and place the torn sheet on the table.",
+  "objects": [
+    "paper towel roll",
+    "paper towel sheet",
+    "table"
+  ],
+  "vocabulary_labels": [
+    "approach",
+    "hold roll",
+    "grasp towel",
+    "tear towel",
+    "transport",
+    "place towel",
+    "release",
+    "retract",
+    "idle"
+  ]
+}

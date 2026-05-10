@@ -1,0 +1,31 @@
+---
+- name: Check Docker is installed
+  ansible.builtin.command: docker --version
+  register: docker_version
+  changed_when: false
+  failed_when: docker_version.rc != 0
+
+- name: Check Docker Compose plugin is installed
+  ansible.builtin.command: docker compose version
+  register: compose_version
+  changed_when: false
+  failed_when: compose_version.rc != 0
+
+- name: Check Docker Buildx is available
+  ansible.builtin.command: docker buildx version
+  register: buildx_version
+  changed_when: false
+  failed_when: buildx_version.rc != 0
+
+- name: Verify base docker-compose file exists
+  ansible.builtin.stat:
+    path: "{{ teleop_root }}/docker-compose.minio.yml"
+  register: compose_base
+  failed_when: not compose_base.stat.exists
+
+- name: Display Docker versions
+  ansible.builtin.debug:
+    msg: |
+      Docker: {{ docker_version.stdout }}
+      Compose: {{ compose_version.stdout }}
+      Buildx: {{ buildx_version.stdout }}

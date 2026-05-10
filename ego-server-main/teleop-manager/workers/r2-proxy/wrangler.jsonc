@@ -1,0 +1,19 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "r2-proxy",
+  "main": "src/index.ts",
+  "compatibility_date": "2025-01-01",
+
+  "r2_buckets": [
+    { "binding": "TELEOP_BUCKET", "bucket_name": "robotics-datasets" },
+    { "binding": "EGO_BUCKET", "bucket_name": "ego-data-verlet" },
+    { "binding": "EGO_OUTPUT_BUCKET", "bucket_name": "ego-clean-verlet" }
+  ],
+
+  "vars": {
+    "HMAC_ALGORITHM": "SHA-256"
+  }
+
+  // Set HMAC_SECRET via `wrangler secret put HMAC_SECRET`
+  // Do NOT put the actual secret in this file.
+}

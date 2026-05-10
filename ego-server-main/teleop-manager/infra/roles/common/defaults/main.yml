@@ -1,0 +1,12 @@
+---
+common_upgrade: false
+
+common_packages:
+  - curl
+  - git
+  - ca-certificates
+  - python3
+  - python3-pip
+  - software-properties-common
+  - apt-transport-https
+  - gnupg

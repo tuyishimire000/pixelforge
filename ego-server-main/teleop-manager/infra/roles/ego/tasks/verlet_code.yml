@@ -1,0 +1,19 @@
+---
+- name: Clone or update verlet-server repository
+  ansible.builtin.git:
+    repo: "{{ teleop_repo_url }}"
+    dest: "/home/{{ ansible_user }}/verlet-server"
+    version: "{{ teleop_repo_branch }}"
+    accept_hostkey: true
+    force: false
+  become: true
+  become_user: "{{ ansible_user }}"
+
+- name: Initialize ego-recorder submodule
+  ansible.builtin.command:
+    cmd: git submodule update --init --recursive ego-recorder
+    chdir: "/home/{{ ansible_user }}/verlet-server"
+  become: true
+  become_user: "{{ ansible_user }}"
+  register: submodule_init
+  changed_when: "'Submodule path' in submodule_init.stdout"

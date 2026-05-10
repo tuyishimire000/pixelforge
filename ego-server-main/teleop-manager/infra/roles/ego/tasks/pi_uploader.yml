@@ -1,0 +1,88 @@
+---
+- name: Assert R2 and API credentials are defined (Pi uploader)
+  ansible.builtin.assert:
+    that:
+      - r2_endpoint_url is defined
+      - r2_endpoint_url != 'CHANGEME'
+      - r2_access_key_id is defined
+      - r2_access_key_id != 'CHANGEME'
+      - r2_secret_access_key is defined
+      - r2_secret_access_key != 'CHANGEME'
+      - worker_api_secret is defined
+      - worker_api_secret != 'CHANGEME'
+      - teleop_api_url is defined
+    fail_msg: >-
+      R2 credentials, worker_api_secret, and teleop_api_url must be set
+      in inventory/group_vars (encrypted via Ansible Vault).
+
+- name: Install Pi uploader system packages
+  ansible.builtin.apt:
+    name:
+      - awscli
+      - curl
+      - util-linux
+    state: present
+    update_cache: true
+    cache_valid_time: 3600
+
+- name: Create Pi uploader directory
+  ansible.builtin.file:
+    path: /opt/ego-pi-uploader
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+
+- name: Create Pi uploader config directory
+  ansible.builtin.file:
+    path: /etc/ego-pi-uploader
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+
+- name: Create mount point for USB drive
+  ansible.builtin.file:
+    path: "{{ ego_pi_mount_point }}"
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+
+- name: Copy Pi uploader script
+  ansible.builtin.copy:
+    src: "{{ playbook_dir }}/../scripts/ego-pi-uploader.sh"
+    dest: /opt/ego-pi-uploader/ego-pi-uploader.sh
+    owner: root
+    group: root
+    mode: "0755"
+  notify:
+    - daemon-reload
+    - restart ego-pi-uploader
+
+- name: Template Pi uploader environment file
+  ansible.builtin.template:
+    src: ego-pi-env.j2
+    dest: /etc/ego-pi-uploader/.env
+    owner: root
+    group: root
+    mode: "0600"
+  notify:
+    - restart ego-pi-uploader
+
+- name: Template ego-pi-uploader systemd service
+  ansible.builtin.template:
+    src: ego-pi-uploader.service.j2
+    dest: /etc/systemd/system/ego-pi-uploader.service
+    owner: root
+    group: root
+    mode: "0644"
+  notify:
+    - daemon-reload
+    - restart ego-pi-uploader
+
+- name: Enable ego-pi-uploader service
+  ansible.builtin.systemd:
+    name: ego-pi-uploader
+    enabled: true
+    daemon_reload: true

@@ -1,0 +1,26 @@
+# Byte-compiled / cache
+__pycache__/
+*.py[cod]
+*.so
+
+# Virtual envs
+.venv/
+venv/
+
+# Local env
+.env
+
+# Tool caches
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# Local editor/runtime outputs
+.streamlit/
+output/
+benchmark/output/
+benchmark/vocab/
+*.log
+
+# Node modules
+node_modules/

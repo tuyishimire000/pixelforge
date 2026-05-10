@@ -1,0 +1,28 @@
+{
+  "$schema": "https://ui.shadcn.com/schema.json",
+  "style": "new-york",
+  "rsc": false,
+  "tsx": true,
+  "tailwind": {
+    "config": "",
+    "css": "src/App.css",
+    "baseColor": "neutral",
+    "cssVariables": true
+  },
+  "aliases": {
+    "components": "@/components",
+    "utils": "@/lib/utils",
+    "ui": "@/components/ui",
+    "lib": "@/lib",
+    "hooks": "@/hooks"
+  },
+  "iconLibrary": "lucide",
+  "registries": {
+    "@verlet": {
+      "url": "https://styles.verlet.co/r/{name}.json",
+      "headers": {
+        "Authorization": "Bearer 614076207af6405fd0e62bf8a5d8494a8587db3121bd973229407629c40e1dbd"
+      }
+    }
+  }
+}

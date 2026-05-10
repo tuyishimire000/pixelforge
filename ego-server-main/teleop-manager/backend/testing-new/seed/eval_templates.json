@@ -1,0 +1,258 @@
+{
+  "pick_and_place": {
+    "schema_version": 2,
+    "conditions": [
+      {
+        "id": "grasp",
+        "label": "Object grasped",
+        "type": "binary",
+        "required_for_success": true,
+        "order": 1,
+        "description": "Robot successfully grasped the target object"
+      },
+      {
+        "id": "lift",
+        "label": "Object lifted",
+        "type": "binary",
+        "required_for_success": true,
+        "order": 2,
+        "description": "Object was lifted clear of the surface"
+      },
+      {
+        "id": "place",
+        "label": "Object placed in target zone",
+        "type": "binary",
+        "required_for_success": true,
+        "order": 3,
+        "description": "Object is within the designated target area"
+      },
+      {
+        "id": "failure_mode",
+        "label": "Failure mode",
+        "type": "categorical",
+        "required_for_success": false,
+        "order": 4,
+        "description": "Primary failure mode (if task was not completed)",
+        "options": ["none", "missed_grasp", "dropped_object", "knocked_over", "wrong_object", "timeout", "collision", "other"]
+      },
+      {
+        "id": "grasp_attempts",
+        "label": "Grasp attempts",
+        "type": "numeric",
+        "required_for_success": false,
+        "order": 5,
+        "description": "Number of grasp attempts before success or giving up",
+        "min": 0,
+        "max": 20
+      }
+    ],
+    "success_rule": "all_required",
+    "trial_timeout_secs": 60,
+    "notes_required": false,
+    "notes_prompt": "Describe anything unusual about this trial"
+  },
+  "insertion": {
+    "schema_version": 2,
+    "conditions": [
+      {
+        "id": "grasp",
+        "label": "Part grasped",
+        "type": "binary",
+        "required_for_success": true,
+        "order": 1,
+        "description": "Robot grasped the part to be inserted"
+      },
+      {
+        "id": "aligned",
+        "label": "Aligned with receptacle",
+        "type": "binary",
+        "required_for_success": true,
+        "order": 2,
+        "description": "Part was aligned with the target receptacle"
+      },
+      {
+        "id": "inserted",
+        "label": "Inserted",
+        "type": "binary",
+        "required_for_success": true,
+        "order": 3,
+        "description": "Part was inserted into the receptacle"
+      },
+      {
+        "id": "seated",
+        "label": "Fully seated",
+        "type": "binary",
+        "required_for_success": true,
+        "order": 4,
+        "description": "Part is fully seated / flush with the receptacle"
+      },
+      {
+        "id": "failure_mode",
+        "label": "Failure mode",
+        "type": "categorical",
+        "required_for_success": false,
+        "order": 5,
+        "description": "Primary failure mode (if task was not completed)",
+        "options": ["none", "missed_grasp", "misaligned", "jammed", "dropped", "collision", "timeout", "other"]
+      },
+      {
+        "id": "alignment_attempts",
+        "label": "Alignment attempts",
+        "type": "numeric",
+        "required_for_success": false,
+        "order": 6,
+        "description": "Number of alignment correction attempts",
+        "min": 0,
+        "max": 20
+      }
+    ],
+    "success_rule": "all_required",
+    "trial_timeout_secs": 90,
+    "notes_required": false,
+    "notes_prompt": ""
+  },
+  "wiping": {
+    "schema_version": 2,
+    "conditions": [
+      {
+        "id": "contact",
+        "label": "Contact with surface",
+        "type": "binary",
+        "required_for_success": true,
+        "order": 1,
+        "description": "Tool/end-effector made contact with the target surface"
+      },
+      {
+        "id": "coverage",
+        "label": "Covered target area",
+        "type": "binary",
+        "required_for_success": true,
+        "order": 2,
+        "description": "Wiping motion covered the designated target area"
+      },
+      {
+        "id": "clean",
+        "label": "Surface clean",
+        "type": "binary",
+        "required_for_success": true,
+        "order": 3,
+        "description": "No visible debris/residue remaining in target area"
+      },
+      {
+        "id": "failure_mode",
+        "label": "Failure mode",
+        "type": "categorical",
+        "required_for_success": false,
+        "order": 4,
+        "description": "Primary failure mode (if task was not completed)",
+        "options": ["none", "no_contact", "incomplete_coverage", "excessive_force", "wrong_area", "timeout", "other"]
+      }
+    ],
+    "success_rule": "all_required",
+    "trial_timeout_secs": 45,
+    "notes_required": false,
+    "notes_prompt": ""
+  },
+  "pouring": {
+    "schema_version": 2,
+    "conditions": [
+      {
+        "id": "grasp",
+        "label": "Container grasped",
+        "type": "binary",
+        "required_for_success": true,
+        "order": 1,
+        "description": "Robot grasped the source container"
+      },
+      {
+        "id": "pour",
+        "label": "Contents poured into target",
+        "type": "binary",
+        "required_for_success": true,
+        "order": 2,
+        "description": "Contents were poured into the target container"
+      },
+      {
+        "id": "no_spill",
+        "label": "No significant spill",
+        "type": "binary",
+        "required_for_success": true,
+        "order": 3,
+        "description": "No significant spillage outside the target container"
+      },
+      {
+        "id": "failure_mode",
+        "label": "Failure mode",
+        "type": "categorical",
+        "required_for_success": false,
+        "order": 4,
+        "description": "Primary failure mode (if task was not completed)",
+        "options": ["none", "missed_grasp", "spilled", "wrong_target", "dropped_container", "timeout", "other"]
+      }
+    ],
+    "success_rule": "all_required",
+    "trial_timeout_secs": 60,
+    "notes_required": false,
+    "notes_prompt": ""
+  },
+  "assembly": {
+    "schema_version": 2,
+    "conditions": [
+      {
+        "id": "part_a_grasp",
+        "label": "Part A grasped",
+        "type": "binary",
+        "required_for_success": true,
+        "order": 1,
+        "description": "Robot grasped the first assembly component"
+      },
+      {
+        "id": "part_b_located",
+        "label": "Part B located",
+        "type": "binary",
+        "required_for_success": true,
+        "order": 2,
+        "description": "Robot positioned near the second component"
+      },
+      {
+        "id": "mated",
+        "label": "Parts mated",
+        "type": "binary",
+        "required_for_success": true,
+        "order": 3,
+        "description": "Components were brought together correctly"
+      },
+      {
+        "id": "secure",
+        "label": "Assembly secure",
+        "type": "binary",
+        "required_for_success": true,
+        "order": 4,
+        "description": "Assembly holds together when released"
+      },
+      {
+        "id": "failure_mode",
+        "label": "Failure mode",
+        "type": "categorical",
+        "required_for_success": false,
+        "order": 5,
+        "description": "Primary failure mode (if task was not completed)",
+        "options": ["none", "missed_grasp", "misaligned", "parts_separated", "wrong_orientation", "collision", "timeout", "other"]
+      },
+      {
+        "id": "assembly_attempts",
+        "label": "Assembly attempts",
+        "type": "numeric",
+        "required_for_success": false,
+        "order": 6,
+        "description": "Number of mating attempts",
+        "min": 0,
+        "max": 20
+      }
+    ],
+    "success_rule": "all_required",
+    "trial_timeout_secs": 120,
+    "notes_required": false,
+    "notes_prompt": ""
+  }
+}

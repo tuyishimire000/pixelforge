@@ -1,0 +1,144 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum Role {
+  USER
+  ADMIN
+}
+
+enum Plan {
+  STARTER
+  GROWTH
+  PRO
+}
+
+enum SubscriptionStatus {
+  ACTIVE
+  INACTIVE
+}
+
+enum BillingCycle {
+  MONTHLY
+  QUARTERLY
+}
+
+enum RequestType {
+  WEBSITE_UPDATE
+  SOCIAL_MEDIA
+  SUPPORT
+}
+
+enum RequestStatus {
+  PENDING
+  IN_PROGRESS
+  COMPLETED
+}
+
+model User {
+  id             String         @id @default(cuid())
+  email          String         @unique
+  password       String
+  name           String?
+  businessName   String?
+  phone          String?
+  role           Role           @default(USER)
+  createdAt      DateTime       @default(now())
+  updatedAt      DateTime       @updatedAt
+  subscription   Subscription?
+  requests       Request[]
+  episodes       Episode[]
+}
+
+model Subscription {
+  id              String             @id @default(cuid())
+  userId          String             @unique
+  user            User               @relation(fields: [userId], references: [id])
+  plan            Plan
+  status          SubscriptionStatus @default(INACTIVE)
+  billingCycle    BillingCycle       @default(MONTHLY)
+  startDate       DateTime?
+  nextBillingDate DateTime?
+  createdAt       DateTime           @default(now())
+  updatedAt       DateTime           @updatedAt
+}
+
+model Request {
+  id          String        @id @default(cuid())
+  userId      String
+  user        User          @relation(fields: [userId], references: [id])
+  type        RequestType
+  description String
+  status      RequestStatus @default(PENDING)
+  createdAt   DateTime      @default(now())
+  updatedAt   DateTime      @updatedAt
+}
+
+// --- Data Collection Models ---
+
+enum TaskStatus {
+  ACTIVE
+  PAUSED
+  COMPLETED
+}
+
+enum EpisodeStatus {
+  RECORDING
+  UPLOADING
+  PENDING_QC
+  APPROVED
+  REJECTED
+}
+
+model DataTask {
+  id          String       @id @default(cuid())
+  title       String
+  description String?
+  status      TaskStatus   @default(ACTIVE)
+  createdAt   DateTime     @default(now())
+  updatedAt   DateTime     @updatedAt
+  collections Collection[]
+}
+
+model Collection {
+  id          String     @id @default(cuid())
+  taskId      String
+  task        DataTask   @relation(fields: [taskId], references: [id])
+  name        String
+  description String?
+  createdAt   DateTime   @default(now())
+  episodes    Episode[]
+}
+
+model Station {
+  id           String    @id @default(cuid())
+  name         String
+  os           String    @default("Windows")
+  ipAddress    String?
+  lastSeen     DateTime?
+  isOnline     Boolean   @default(false)
+  hardwareInfo Json?
+  createdAt    DateTime  @default(now())
+  episodes     Episode[]
+}
+
+model Episode {
+  id           String        @id @default(cuid())
+  collectionId String
+  collection   Collection    @relation(fields: [collectionId], references: [id])
+  stationId    String?
+  station      Station?      @relation(fields: [stationId], references: [id])
+  operatorId   String
+  operator     User          @relation(fields: [operatorId], references: [id])
+  status       EpisodeStatus @default(PENDING_QC)
+  videoUrl     String?
+  metaData     Json?
+  duration     Float?        @default(0)
+  sizeBytes    BigInt?       @default(0)
+  createdAt    DateTime      @default(now())
+  updatedAt    DateTime      @updatedAt
+}

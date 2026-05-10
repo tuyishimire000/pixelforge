@@ -1,0 +1,7 @@
+{
+  "v": 1,
+  "id": "req-3c4d5e6f",
+  "ts": 1706886408000,
+  "type": "enable_robot_forwarding",
+  "enable": true
+}

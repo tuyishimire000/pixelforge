@@ -1,0 +1,9 @@
+---
+minio_host_port: 9000
+minio_console_host_port: 9001
+minio_host_bind: "127.0.0.1"
+facility_api_port: 8100
+facility_static_ip: true
+facility_ufw_enabled: false
+facility_tailscale_hostname: "teleop-facility"
+facility_docker_project: teleop-facility

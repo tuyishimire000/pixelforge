@@ -1,0 +1,39 @@
+---
+- name: Check for ROS 2 Jazzy CMAKE_PREFIX_PATH
+  ansible.builtin.stat:
+    path: /opt/ros/jazzy/share
+  register: ros2_jazzy
+
+- name: Set CMAKE_PREFIX_PATH for ROS 2
+  ansible.builtin.set_fact:
+    ego_cmake_prefix: "/opt/ros/jazzy"
+  when: ros2_jazzy.stat.exists
+
+- name: CMake configure
+  ansible.builtin.command:
+    cmd: >-
+      cmake -B build
+      -DWITH_GUI={{ ego_with_gui | ternary('ON', 'OFF') }}
+      -DWITH_PYTHON=OFF
+      -DBUILD_TESTS=OFF
+      -DWITH_RUST_EXPORT=OFF
+      -DCMAKE_BUILD_TYPE=Release
+      {{ '-DCMAKE_PREFIX_PATH=' + ego_cmake_prefix if ego_cmake_prefix is defined else '' }}
+    chdir: "{{ ego_root }}"
+  register: cmake_configure
+  changed_when: "'Configuring done' in cmake_configure.stdout"
+
+- name: CMake build
+  ansible.builtin.command:
+    cmd: "cmake --build build --parallel {{ ansible_processor_vcpus | default(4) }}"
+    chdir: "{{ ego_root }}"
+  register: cmake_build
+  changed_when: "'Built target' in cmake_build.stdout"
+
+- name: Install ego-recorder binary
+  ansible.builtin.copy:
+    src: "{{ ego_root }}/build/ego-recorder"
+    dest: /usr/local/bin/ego-recorder
+    mode: "0755"
+    remote_src: true
+  notify: restart ego-recorder

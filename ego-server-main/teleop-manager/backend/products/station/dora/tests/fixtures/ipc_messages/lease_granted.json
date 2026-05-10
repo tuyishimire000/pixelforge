@@ -1,0 +1,8 @@
+{
+  "v": 1,
+  "id": "req-a1b2c3d4",
+  "ts": 1706886409000,
+  "type": "lease_granted",
+  "lease_id": "lease-7a8b9c0d",
+  "ttl_secs": 60
+}

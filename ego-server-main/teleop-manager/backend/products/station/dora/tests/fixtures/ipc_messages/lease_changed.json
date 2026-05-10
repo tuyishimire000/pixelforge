@@ -1,0 +1,8 @@
+{
+  "v": 1,
+  "id": null,
+  "ts": 1706886413000,
+  "type": "lease_changed",
+  "lease_id": "lease-7a8b9c0d",
+  "holder": "tauri-gui"
+}

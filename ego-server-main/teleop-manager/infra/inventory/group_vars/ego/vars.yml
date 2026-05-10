@@ -1,0 +1,19 @@
+---
+# --- Ego app (Tauri desktop) — primary mode ---
+ego_setup_app: true
+ego_profile: production
+ego_recordings_dir: "/home/{{ ansible_user }}/Documents/ego-recordings"
+ego_r2_bucket_name: ego-data-verlet
+
+# --- Headless recorder (opt-in for dedicated capture boxes) ---
+ego_setup_headless: false
+ego_setup_uploader: true
+ego_h264_crf: 23
+ego_disk_min_mb: 1000
+ego_data_dir: /var/lib/ego-recorder/recordings
+ego_root: /opt/ego-recorder
+# ego_repo_url must be set per-host or here when ego_setup_headless=true
+# ego_repo_url: git@github.com:verlet-robotics/ego-recorder.git
+
+# --- Tailscale ---
+ego_setup_tailscale: true

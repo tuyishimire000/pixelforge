@@ -1,0 +1,84 @@
+{
+  "version": "1.0",
+  "description": "6-episode demo sample for Verlet annotation pipeline quality showcase. High-resolution multi-camera episodes across Franka and ALOHA embodiments.",
+  "created": "2026-03-06",
+  "seed": 42,
+  "episodes": [
+    {
+      "id": "droid-ep-006",
+      "dataset": "IPEC-COMMUNITY/droid_lerobot",
+      "episode_index": 6,
+      "chunk_index": 0,
+      "robot_type": "franka",
+      "task_description": "Pick the bottle on the table and put it in the lower compartment of the tray",
+      "fps": 15,
+      "camera_names": ["observation.images.exterior_image_1_left", "observation.images.exterior_image_2_left", "observation.images.wrist_image_left"],
+      "bimanual": false,
+      "notes": "DROID: in-the-wild Franka manipulation. 3 cameras (2 exterior + 1 wrist). 15fps."
+    },
+    {
+      "id": "aloha-tape-ep-005",
+      "dataset": "lerobot/aloha_static_tape",
+      "episode_index": 5,
+      "chunk_index": 0,
+      "robot_type": "aloha",
+      "task_description": "Apply tape to a surface",
+      "fps": 50,
+      "camera_names": ["observation.images.cam_high", "observation.images.cam_left_wrist", "observation.images.cam_low", "observation.images.cam_right_wrist"],
+      "bimanual": true,
+      "notes": "ALOHA bimanual: 4 cameras (2 third-person + 2 wrist). 50fps. Tests arm-specific annotation."
+    },
+    {
+      "id": "aloha-coffee-ep-000",
+      "dataset": "lerobot/aloha_static_coffee",
+      "revision": "v2.0",
+      "episode_index": 0,
+      "chunk_index": 0,
+      "robot_type": "aloha",
+      "task_description": "Make coffee",
+      "fps": 50,
+      "camera_names": ["observation.images.cam_high", "observation.images.cam_left_wrist", "observation.images.cam_low", "observation.images.cam_right_wrist"],
+      "bimanual": true,
+      "notes": "ALOHA bimanual: 4 cameras (2 third-person + 2 wrist). 50fps. Coffee-making task."
+    },
+    {
+      "id": "aloha-towel-ep-000",
+      "dataset": "lerobot/aloha_static_towel",
+      "revision": "v2.0",
+      "episode_index": 0,
+      "chunk_index": 0,
+      "robot_type": "aloha",
+      "task_description": "Fold towel",
+      "fps": 50,
+      "camera_names": ["observation.images.cam_high", "observation.images.cam_left_wrist", "observation.images.cam_low", "observation.images.cam_right_wrist"],
+      "bimanual": true,
+      "notes": "ALOHA bimanual: 4 cameras (2 third-person + 2 wrist). 50fps. Towel-folding task."
+    },
+    {
+      "id": "aloha-candy-ep-000",
+      "dataset": "lerobot/aloha_static_candy",
+      "revision": "v2.0",
+      "episode_index": 0,
+      "chunk_index": 0,
+      "robot_type": "aloha",
+      "task_description": "Pick up candy and unwrap it",
+      "fps": 50,
+      "camera_names": ["observation.images.cam_high", "observation.images.cam_left_wrist", "observation.images.cam_low", "observation.images.cam_right_wrist"],
+      "bimanual": true,
+      "notes": "ALOHA bimanual: 4 cameras (2 third-person + 2 wrist). 50fps. Candy unwrapping task."
+    },
+    {
+      "id": "aloha-cups-ep-000",
+      "dataset": "lerobot/aloha_static_cups_open",
+      "revision": "v2.0",
+      "episode_index": 0,
+      "chunk_index": 0,
+      "robot_type": "aloha",
+      "task_description": "Pick up plastic cup and open its lid",
+      "fps": 50,
+      "camera_names": ["observation.images.cam_high", "observation.images.cam_left_wrist", "observation.images.cam_low", "observation.images.cam_right_wrist"],
+      "bimanual": true,
+      "notes": "ALOHA bimanual: 4 cameras (2 third-person + 2 wrist). 50fps. Cup lid opening task."
+    }
+  ]
+}

@@ -1,0 +1,67 @@
+---
+- name: Install ego-recorder udev rules
+  ansible.builtin.copy:
+    src: 99-ego-recorder.rules
+    dest: /etc/udev/rules.d/99-ego-recorder.rules
+    owner: root
+    group: root
+    mode: "0644"
+  notify: udevadm reload
+
+- name: Check if RealSense was built from source
+  ansible.builtin.stat:
+    path: "{{ ego_root }}/third_party/librealsense"
+  register: rs_source_dir
+
+- name: Install upstream RealSense udev rules (source build)
+  ansible.builtin.copy:
+    src: "{{ ego_root }}/third_party/librealsense/config/99-realsense-libusb.rules"
+    dest: /etc/udev/rules.d/99-realsense-libusb.rules
+    owner: root
+    group: root
+    mode: "0644"
+    remote_src: true
+  when: rs_source_dir.stat.exists
+  notify: udevadm reload
+
+# Disable USB autosuspend globally via kernel parameter.
+# The D435 does not recover gracefully from USB suspend states, causing
+# silent disconnects after hours of operation. The udev rules disable
+# autosuspend per-device, but this kernel parameter is belt-and-suspenders
+# to catch any devices/hubs missed by udev matching.
+- name: Check if USB autosuspend already disabled in GRUB
+  ansible.builtin.shell: grep -q 'usbcore.autosuspend=-1' /etc/default/grub
+  register: grub_has_autosuspend
+  changed_when: false
+  failed_when: false
+
+- name: Add usbcore.autosuspend=-1 to GRUB cmdline
+  ansible.builtin.replace:
+    path: /etc/default/grub
+    regexp: '^(GRUB_CMDLINE_LINUX_DEFAULT="[^"]*)"'
+    replace: '\1 usbcore.autosuspend=-1"'
+    backup: true
+  when: grub_has_autosuspend.rc != 0
+  register: grub_updated
+
+- name: Update GRUB after adding USB autosuspend parameter
+  ansible.builtin.command: update-grub
+  when: grub_updated.changed | default(false)
+
+# Also set it immediately (without reboot) for the current session
+- name: Disable USB autosuspend for current session
+  ansible.builtin.shell: |
+    echo -1 > /sys/module/usbcore/parameters/autosuspend 2>/dev/null || true
+  changed_when: false
+
+- name: Add user to plugdev group
+  ansible.builtin.user:
+    name: "{{ ansible_user }}"
+    groups: plugdev
+    append: true
+
+- name: Add user to video group
+  ansible.builtin.user:
+    name: "{{ ansible_user }}"
+    groups: video
+    append: true

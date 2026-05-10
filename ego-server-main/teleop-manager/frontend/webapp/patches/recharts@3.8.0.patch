@@ -1,0 +1,85 @@
+diff --git a/es6/cartesian/Brush.js b/es6/cartesian/Brush.js
+index a9f9a69739963f40008567c696898473214fa5b4..ba710d431da84b3ac68d635d0a949930ea0ceb5d 100644
+--- a/es6/cartesian/Brush.js
++++ b/es6/cartesian/Brush.js
+@@ -7,7 +7,7 @@ function _toPrimitive(t, r) { if ("object" != typeof t || !t) return t; var e =
+ import * as React from 'react';
+ import { Children, PureComponent, useCallback, useContext, useEffect } from 'react';
+ import { clsx } from 'clsx';
+-import { scalePoint } from 'victory-vendor/d3-scale';
++import { scalePoint } from 'd3-scale';
+ import range from 'es-toolkit/compat/range';
+ import { Layer } from '../container/Layer';
+ import { Text } from '../component/Text';
+diff --git a/es6/chart/SunburstChart.js b/es6/chart/SunburstChart.js
+index 541c2262a30a2451daca451c75d7ecf728090497..0123d653ea80445ca2c00de21b3e090220e2017f 100644
+--- a/es6/chart/SunburstChart.js
++++ b/es6/chart/SunburstChart.js
+@@ -6,7 +6,7 @@ function _toPropertyKey(t) { var i = _toPrimitive(t, "string"); return "symbol"
+ function _toPrimitive(t, r) { if ("object" != typeof t || !t) return t; var e = t[Symbol.toPrimitive]; if (void 0 !== e) { var i = e.call(t, r || "default"); if ("object" != typeof i) return i; throw new TypeError("@@toPrimitive must return a primitive value."); } return ("string" === r ? String : Number)(t); }
+ import * as React from 'react';
+ import { useState } from 'react';
+-import { scaleLinear } from 'victory-vendor/d3-scale';
++import { scaleLinear } from 'd3-scale';
+ import { clsx } from 'clsx';
+ import get from 'es-toolkit/compat/get';
+ import { Surface } from '../container/Surface';
+diff --git a/es6/shape/Curve.js b/es6/shape/Curve.js
+index 63b74ad377152b1efd616844e471586a397198d4..011eb0791a83be886b8e748557e88f12a2600a5e 100644
+--- a/es6/shape/Curve.js
++++ b/es6/shape/Curve.js
+@@ -8,7 +8,7 @@ function _toPrimitive(t, r) { if ("object" != typeof t || !t) return t; var e =
+  * @fileOverview Curve
+  */
+ import * as React from 'react';
+-import { area as shapeArea, curveBasis, curveBasisClosed, curveBasisOpen, curveBumpX, curveBumpY, curveLinear, curveLinearClosed, curveMonotoneX, curveMonotoneY, curveNatural, curveStep, curveStepAfter, curveStepBefore, line as shapeLine } from 'victory-vendor/d3-shape';
++import { area as shapeArea, curveBasis, curveBasisClosed, curveBasisOpen, curveBumpX, curveBumpY, curveLinear, curveLinearClosed, curveMonotoneX, curveMonotoneY, curveNatural, curveStep, curveStepAfter, curveStepBefore, line as shapeLine } from 'd3-shape';
+ import { clsx } from 'clsx';
+ import { adaptEventHandlers } from '../util/types';
+ import { isNumber, upperFirst } from '../util/DataUtils';
+diff --git a/es6/shape/Symbols.js b/es6/shape/Symbols.js
+index 0e15216f62edf6114b479dc7d096319df0e8ba7f..65f27b795fe02b2641db88d035e3a7dde703bd98 100644
+--- a/es6/shape/Symbols.js
++++ b/es6/shape/Symbols.js
+@@ -8,7 +8,7 @@ function _toPrimitive(t, r) { if ("object" != typeof t || !t) return t; var e =
+ function _objectWithoutProperties(e, t) { if (null == e) return {}; var o, r, i = _objectWithoutPropertiesLoose(e, t); if (Object.getOwnPropertySymbols) { var n = Object.getOwnPropertySymbols(e); for (r = 0; r < n.length; r++) o = n[r], -1 === t.indexOf(o) && {}.propertyIsEnumerable.call(e, o) && (i[o] = e[o]); } return i; }
+ function _objectWithoutPropertiesLoose(r, e) { if (null == r) return {}; var t = {}; for (var n in r) if ({}.hasOwnProperty.call(r, n)) { if (-1 !== e.indexOf(n)) continue; t[n] = r[n]; } return t; }
+ import * as React from 'react';
+-import { symbol as shapeSymbol, symbolCircle, symbolCross, symbolDiamond, symbolSquare, symbolStar, symbolTriangle, symbolWye } from 'victory-vendor/d3-shape';
++import { symbol as shapeSymbol, symbolCircle, symbolCross, symbolDiamond, symbolSquare, symbolStar, symbolTriangle, symbolWye } from 'd3-shape';
+ import { clsx } from 'clsx';
+ import { isNumber, upperFirst } from '../util/DataUtils';
+ import { svgPropertiesAndEvents } from '../util/svgPropertiesAndEvents';
+diff --git a/es6/state/selectors/combiners/combineConfiguredScale.js b/es6/state/selectors/combiners/combineConfiguredScale.js
+index a47da18702b791e94b3242475e3917e4f5248d67..e7ad5483a66c36e3c1a2acf3fa453fbbf695b262 100644
+--- a/es6/state/selectors/combiners/combineConfiguredScale.js
++++ b/es6/state/selectors/combiners/combineConfiguredScale.js
+@@ -1,4 +1,4 @@
+-import * as d3Scales from 'victory-vendor/d3-scale';
++import * as d3Scales from 'd3-scale';
+ import { upperFirst } from '../../../util/DataUtils';
+ function getD3ScaleFromType(realScaleType) {
+   if (realScaleType in d3Scales) {
+diff --git a/es6/state/selectors/combiners/combineRealScaleType.js b/es6/state/selectors/combiners/combineRealScaleType.js
+index afb99581c4e996fcffb897748074177f13df40d2..cd31a44f3831d7bc4556df27447a6279e005d1ae 100644
+--- a/es6/state/selectors/combiners/combineRealScaleType.js
++++ b/es6/state/selectors/combiners/combineRealScaleType.js
+@@ -1,4 +1,4 @@
+-import * as d3Scales from 'victory-vendor/d3-scale';
++import * as d3Scales from 'd3-scale';
+ import { upperFirst } from '../../../util/DataUtils';
+ function getD3ScaleName(name) {
+   return "scale".concat(upperFirst(name));
+diff --git a/es6/util/ChartUtils.js b/es6/util/ChartUtils.js
+index fcfaed0d38c84fc5e436d1000d4ff744d9ce0be8..e4f32fbf4c33dbe6f400f510b3cf8df3f5008025 100644
+--- a/es6/util/ChartUtils.js
++++ b/es6/util/ChartUtils.js
+@@ -5,7 +5,7 @@ function _toPropertyKey(t) { var i = _toPrimitive(t, "string"); return "symbol"
+ function _toPrimitive(t, r) { if ("object" != typeof t || !t) return t; var e = t[Symbol.toPrimitive]; if (void 0 !== e) { var i = e.call(t, r || "default"); if ("object" != typeof i) return i; throw new TypeError("@@toPrimitive must return a primitive value."); } return ("string" === r ? String : Number)(t); }
+ import sortBy from 'es-toolkit/compat/sortBy';
+ import get from 'es-toolkit/compat/get';
+-import { stack as shapeStack, stackOffsetExpand, stackOffsetNone, stackOffsetSilhouette, stackOffsetWiggle, stackOrderNone } from 'victory-vendor/d3-shape';
++import { stack as shapeStack, stackOffsetExpand, stackOffsetNone, stackOffsetSilhouette, stackOffsetWiggle, stackOrderNone } from 'd3-shape';
+ import { findEntryInArray, isNan, isNotNil, isNullish, isNumber, isNumOrStr, mathSign } from './DataUtils';
+ import { getSliced } from './getSliced';
+ import { isWellBehavedNumber } from './isWellBehavedNumber';

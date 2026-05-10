@@ -1,0 +1,101 @@
+# MinIO local development setup for teleop dataset uploads
+# Usage: docker compose -f docker-compose.minio.yml up -d
+# With R2 sync: docker compose -f docker-compose.minio.yml --profile sync up -d
+#
+# Services:
+#   minio          - S3-compatible object storage (host ports via MINIO_HOST_PORT / MINIO_CONSOLE_HOST_PORT)
+#   minio-setup    - One-shot sidecar that creates bucket + lifecycle policy
+#   minio-r2-sync  - Continuous sync from MinIO to Cloudflare R2
+
+services:
+  minio:
+    image: minio/minio:latest
+    ports:
+      - "${MINIO_HOST_BIND:-127.0.0.1}:${MINIO_HOST_PORT:-9002}:9000"
+      - "${MINIO_HOST_BIND:-127.0.0.1}:${MINIO_CONSOLE_HOST_PORT:-9003}:9001"
+    environment:
+      MINIO_ROOT_USER: "${MINIO_ROOT_USER:-teleop-admin}"
+      MINIO_ROOT_PASSWORD: "${MINIO_ROOT_PASSWORD:-changeme-in-production}"
+    volumes:
+      - minio-data:/data
+    command: server /data --console-address ":9001"
+    healthcheck:
+      test: ["CMD", "mc", "ready", "local"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    restart: unless-stopped
+
+  minio-setup:
+    image: minio/mc:latest
+    depends_on:
+      minio:
+        condition: service_healthy
+    entrypoint: >
+      /bin/sh -c "
+        mc alias set myminio http://minio:9000 '${MINIO_ROOT_USER:-teleop-admin}' '${MINIO_ROOT_PASSWORD:-changeme-in-production}' &&
+        mc mb --ignore-existing myminio/teleop-staging &&
+        echo 'MinIO setup complete: bucket teleop-staging ready'
+      "
+    restart: "no"
+
+  facility-api:
+    profiles: [facility]
+    build:
+      context: .
+      dockerfile: deploy/Dockerfile.facility
+    ports:
+      - "${FACILITY_API_BIND:-0.0.0.0}:${FACILITY_API_PORT:-8100}:8100"
+    environment:
+      FACILITY_ID: "${FACILITY_ID:-}"
+      FACILITY_NAME: "${FACILITY_NAME:-Default Facility}"
+      FACILITY_MINIO_ENDPOINT: "http://minio:9000"
+      FACILITY_MINIO_EXTERNAL_ENDPOINT: "http://${FACILITY_LAN_IP:-localhost}:${MINIO_HOST_PORT:-9000}"
+      FACILITY_MINIO_ROOT_USER: "${MINIO_ROOT_USER:-teleop-admin}"
+      FACILITY_MINIO_ROOT_PASSWORD: "${MINIO_ROOT_PASSWORD:-changeme-in-production}"
+      FACILITY_MINIO_BUCKET: "${MINIO_BUCKET:-teleop-staging}"
+      FACILITY_MINIO_REGION: "${MINIO_REGION:-us-east-1}"
+      FACILITY_CLOUD_API_URL: "${TELEOP_API_URL:-https://api.verlet.co}"
+      FACILITY_CLOUD_API_SECRET: "${WORKER_API_SECRET:-}"
+      FACILITY_ADMIN_TOKEN: "${FACILITY_ADMIN_TOKEN:-}"
+      FACILITY_LAN_IP: "${FACILITY_LAN_IP:-}"
+      FACILITY_DATA_DIR: /data/facility
+    volumes:
+      - facility-data:/data/facility
+    depends_on:
+      minio:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8100/health')"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    restart: unless-stopped
+
+  minio-r2-sync:
+    profiles: [sync]
+    build:
+      context: .
+      dockerfile: Dockerfile.sync
+    depends_on:
+      minio:
+        condition: service_healthy
+    environment:
+      MINIO_ENDPOINT: http://minio:9000
+      MINIO_ACCESS_KEY: "${MINIO_ROOT_USER:-teleop-admin}"
+      MINIO_SECRET_KEY: "${MINIO_ROOT_PASSWORD:-changeme-in-production}"
+      MINIO_BUCKET: teleop-staging
+      R2_ENDPOINT_URL: ${R2_ENDPOINT_URL:-}
+      R2_ACCESS_KEY_ID: ${R2_ACCESS_KEY_ID:-}
+      R2_SECRET_ACCESS_KEY: ${R2_SECRET_ACCESS_KEY:-}
+      R2_BUCKET_NAME: ${R2_BUCKET_NAME:-}
+      SYNC_STATE_FILE: /data/.minio_r2_sync_state.json
+      SYNC_LOCK_FILE: /data/.minio_r2_sync.lock
+    volumes:
+      - sync-state:/data
+    restart: unless-stopped
+
+volumes:
+  minio-data:
+  facility-data:
+  sync-state:

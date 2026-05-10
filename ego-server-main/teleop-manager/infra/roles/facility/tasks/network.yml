@@ -1,0 +1,44 @@
+---
+- name: Set facility LAN IP from host_vars or auto-detect
+  ansible.builtin.set_fact:
+    facility_lan_ip: "{{ facility_lan_ip | default(ansible_facts.default_ipv4.address) }}"
+
+- name: Display detected LAN IP
+  ansible.builtin.debug:
+    msg: "Facility LAN IP: {{ facility_lan_ip }}"
+
+- name: Gather service facts for static IP detection
+  ansible.builtin.service_facts:
+  when: facility_static_ip | bool
+
+- name: Configure static IP via NetworkManager
+  community.general.nmcli:
+    conn_name: "{{ ansible_facts.default_ipv4.alias | default('Wired connection 1') }}"
+    ifname: "{{ ansible_facts.default_ipv4.interface }}"
+    type: ethernet
+    ip4: "{{ facility_lan_ip }}/24"
+    gw4: "{{ ansible_facts.default_ipv4.gateway }}"
+    dns4: "{{ (ansible_facts.dns | default({})).nameservers | default(['8.8.8.8', '1.1.1.1']) }}"
+    state: present
+    autoconnect: true
+  when:
+    - facility_static_ip | bool
+    - "'NetworkManager.service' in (ansible_facts.services | default({}))"
+  notify: restart facility stack
+
+- name: Configure static IP via netplan
+  ansible.builtin.template:
+    src: netplan-static.j2
+    dest: /etc/netplan/90-facility-static.yaml
+    owner: root
+    group: root
+    mode: "0600"
+  when:
+    - facility_static_ip | bool
+    - "'NetworkManager.service' not in (ansible_facts.services | default({}))"
+  register: netplan_config
+
+- name: Apply netplan
+  ansible.builtin.command: netplan apply
+  when: netplan_config is changed
+  changed_when: true

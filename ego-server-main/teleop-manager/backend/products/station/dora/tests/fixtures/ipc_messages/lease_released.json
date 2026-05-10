@@ -1,0 +1,7 @@
+{
+  "v": 1,
+  "id": null,
+  "ts": 1706886414000,
+  "type": "lease_released",
+  "reason": "client disconnected"
+}

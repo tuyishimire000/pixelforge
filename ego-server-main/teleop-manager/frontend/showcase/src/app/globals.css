@@ -1,0 +1,185 @@
+@import "tailwindcss";
+
+@custom-variant dark (&:is(.dark *));
+
+:root {
+    color-scheme: light;
+    --background: #f4f4f6;
+    --foreground: #1c1c1e;
+    --card: rgba(255, 255, 255, 0.65);
+    --card-foreground: #1c1c1e;
+    --popover: rgba(255, 255, 255, 0.85);
+    --popover-foreground: #1c1c1e;
+    --primary: #1c1c1e;
+    --primary-foreground: #ffffff;
+    --secondary: #e8e8ec;
+    --secondary-foreground: #1c1c1e;
+    --muted: #e8e8ec;
+    --muted-foreground: #8e8e93;
+    --accent: #e8e8ec;
+    --accent-foreground: #1c1c1e;
+    --destructive: #ff3b30;
+    --destructive-foreground: #ffffff;
+    --border: rgba(0, 0, 0, 0.08);
+    --input: rgba(0, 0, 0, 0.08);
+    --ring: #d64d7a;
+    --highlight: #d64d7a;
+    --highlight-foreground: #ffffff;
+    --hover: rgba(0, 0, 0, 0.04);
+    --surface: rgba(0, 0, 0, 0.04);
+    --separator: rgba(0, 0, 0, 0.06);
+    --highlight-soft: rgba(214, 77, 122, 0.08);
+    --destructive-soft: rgba(255, 59, 48, 0.08);
+    --success: #34c759;
+    --success-foreground: #ffffff;
+    --success-soft: rgba(52, 199, 89, 0.10);
+    --warning: #ff9f0a;
+    --warning-foreground: #ffffff;
+    --warning-soft: rgba(255, 159, 10, 0.10);
+    --info: #5ac8fa;
+    --info-foreground: #ffffff;
+    --info-soft: rgba(90, 200, 250, 0.10);
+    --glass: rgba(255, 255, 255, 0.65);
+    --glass-blur: 20px;
+    --highlight-glow: 10%;
+    --radius: 0.75rem;
+    --dark-bg: #1c1c1e;
+    --dark-card: rgba(255, 255, 255, 0.06);
+    --dark-border: rgba(255, 255, 255, 0.08);
+    --dark-text: rgba(255, 255, 255, 0.92);
+    --dark-text-sub: rgba(255, 255, 255, 0.5);
+}
+
+.dark {
+    color-scheme: dark;
+    --background: #0a0a0c;
+    --foreground: rgba(255, 255, 255, 0.92);
+    --card: rgba(22, 22, 26, 0.7);
+    --card-foreground: rgba(255, 255, 255, 0.92);
+    --popover: rgba(22, 22, 26, 0.85);
+    --popover-foreground: rgba(255, 255, 255, 0.92);
+    --primary: #ffffff;
+    --primary-foreground: #0a0a0c;
+    --secondary: rgba(255, 255, 255, 0.08);
+    --secondary-foreground: rgba(255, 255, 255, 0.92);
+    --muted: rgba(255, 255, 255, 0.08);
+    --muted-foreground: rgba(255, 255, 255, 0.5);
+    --accent: rgba(255, 255, 255, 0.08);
+    --accent-foreground: rgba(255, 255, 255, 0.92);
+    --destructive: #ff453a;
+    --destructive-foreground: #ffffff;
+    --border: rgba(255, 255, 255, 0.10);
+    --input: rgba(255, 255, 255, 0.10);
+    --ring: #e06090;
+    --highlight: #e06090;
+    --highlight-foreground: #ffffff;
+    --hover: rgba(255, 255, 255, 0.04);
+    --surface: rgba(255, 255, 255, 0.04);
+    --separator: rgba(255, 255, 255, 0.06);
+    --highlight-soft: rgba(224, 96, 144, 0.1);
+    --destructive-soft: rgba(255, 69, 58, 0.10);
+    --success: #30d158;
+    --success-foreground: #ffffff;
+    --success-soft: rgba(48, 209, 88, 0.12);
+    --warning: #ffd60a;
+    --warning-foreground: #1c1c1e;
+    --warning-soft: rgba(255, 214, 10, 0.12);
+    --info: #64d2ff;
+    --info-foreground: #1c1c1e;
+    --info-soft: rgba(100, 210, 255, 0.12);
+    --glass: rgba(22, 22, 26, 0.7);
+    --glass-blur: 20px;
+    --highlight-glow: 3.5%;
+    --radius: 0.75rem;
+    --dark-bg: #1c1c1e;
+    --dark-card: rgba(255, 255, 255, 0.06);
+    --dark-border: rgba(255, 255, 255, 0.08);
+    --dark-text: rgba(255, 255, 255, 0.92);
+    --dark-text-sub: rgba(255, 255, 255, 0.5);
+}
+
+@theme inline {
+    --color-background: var(--background);
+    --color-foreground: var(--foreground);
+    --color-card: var(--card);
+    --color-card-foreground: var(--card-foreground);
+    --color-popover: var(--popover);
+    --color-popover-foreground: var(--popover-foreground);
+    --color-primary: var(--primary);
+    --color-primary-foreground: var(--primary-foreground);
+    --color-secondary: var(--secondary);
+    --color-secondary-foreground: var(--secondary-foreground);
+    --color-accent: var(--accent);
+    --color-accent-foreground: var(--accent-foreground);
+    --color-muted: var(--muted);
+    --color-muted-foreground: var(--muted-foreground);
+    --color-highlight: var(--highlight);
+    --color-highlight-foreground: var(--highlight-foreground);
+    --color-hover: var(--hover);
+    --color-border: var(--border);
+    --color-input: var(--input);
+    --color-ring: var(--ring);
+    --color-destructive: var(--destructive);
+    --color-destructive-foreground: var(--destructive-foreground);
+    --color-success: var(--success);
+    --color-success-foreground: var(--success-foreground);
+    --color-info: var(--info);
+    --color-info-foreground: var(--info-foreground);
+    --color-warning: var(--warning);
+    --color-warning-foreground: var(--warning-foreground);
+    --color-separator: var(--separator);
+    --color-highlight-soft: var(--highlight-soft);
+    --color-destructive-soft: var(--destructive-soft);
+    --color-info-soft: var(--info-soft);
+    --color-success-soft: var(--success-soft);
+    --color-warning-soft: var(--warning-soft);
+    --color-surface: var(--surface);
+    --color-glass: var(--glass);
+    --font-sans: var(--font-dm-sans);
+    --font-serif: var(--font-dm-serif-display);
+    --font-mono: var(--font-jetbrains-mono);
+    --radius-sm: 4px;
+    --radius-md: 6px;
+    --radius-lg: 8px;
+    --radius-xl: 12px;
+    --radius-2xl: 16px;
+    --radius-3xl: 20px;
+    --color-dark-text-sub: var(--dark-text-sub);
+    --color-dark-text: var(--dark-text);
+    --color-dark-border: var(--dark-border);
+    --color-dark-card: var(--dark-card);
+    --color-dark-bg: var(--dark-bg);
+    --glass-blur: var(--glass-blur);
+}
+
+/* Remove ugly focus outline on Recharts chart containers */
+.recharts-wrapper:focus,
+.recharts-surface:focus {
+  outline: none;
+}
+
+@layer base {
+    * {
+        @apply border-border outline-ring/50;
+    }
+    body {
+        @apply bg-background text-foreground font-sans text-[14px];
+        position: relative;
+        isolation: isolate;
+    }
+    .font-serif {
+        font-size-adjust: 0.54;
+        line-height: 1.1;
+    }
+    html {
+        font-size: clamp(1em, 1em + 0.25cqi, 1.125em);
+    }
+    body::before {
+        content: "";
+        position: fixed;
+        inset: 0;
+        pointer-events: none;
+        z-index: -1;
+        background: radial-gradient(ellipse at 0% 0%, color-mix(in srgb, var(--highlight) var(--highlight-glow), transparent) 0%, transparent 60%);
+    }
+}

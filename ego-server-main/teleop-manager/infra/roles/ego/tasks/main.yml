@@ -1,0 +1,66 @@
+---
+# --- Tailscale (remote access) ---
+- name: Include Tailscale setup
+  ansible.builtin.include_tasks: tailscale.yml
+  when: ego_setup_tailscale | bool
+
+# --- System dependencies (skip for Pi-only uploader hosts) ---
+- name: Include preflight (system packages)
+  ansible.builtin.include_tasks: preflight.yml
+  when: ego_setup_app | bool or ego_setup_headless | bool
+
+- name: Include RealSense SDK installation
+  ansible.builtin.include_tasks: realsense.yml
+  when: ego_setup_app | bool or ego_setup_headless | bool
+
+# --- Tauri app pipeline ---
+- name: Include toolchain installation (Rust + bun)
+  ansible.builtin.include_tasks: toolchain.yml
+  when: ego_setup_app | bool
+
+- name: Include deploy key setup
+  ansible.builtin.include_tasks: deploy_key.yml
+  when: ego_setup_app | bool
+
+- name: Include verlet-server code checkout
+  ansible.builtin.include_tasks: verlet_code.yml
+  when: ego_setup_app | bool
+
+- name: Include environment profile
+  ansible.builtin.include_tasks: env_profile.yml
+  when: ego_setup_app | bool
+
+- name: Include ego app setup
+  ansible.builtin.include_tasks: ego_app.yml
+  when: ego_setup_app | bool
+
+# --- Headless recorder pipeline ---
+- name: Include headless code checkout
+  ansible.builtin.include_tasks: code.yml
+  when: ego_setup_headless | bool
+
+- name: Include CMake build
+  ansible.builtin.include_tasks: build.yml
+  when: ego_setup_headless | bool
+
+# --- Shared (camera devices — skip for Pi-only uploader hosts) ---
+- name: Include udev rules
+  ansible.builtin.include_tasks: udev.yml
+  when: ego_setup_app | bool or ego_setup_headless | bool
+
+- name: Include recorder service setup
+  ansible.builtin.include_tasks: recorder_service.yml
+  when: ego_setup_headless | bool
+
+- name: Include uploader setup
+  ansible.builtin.include_tasks: uploader.yml
+  when: ego_setup_headless | bool and ego_setup_uploader | bool
+
+# --- Pi USB bulk uploader ---
+- name: Include Pi uploader setup
+  ansible.builtin.include_tasks: pi_uploader.yml
+  when: ego_setup_pi_uploader | default(false) | bool
+
+# --- Verification ---
+- name: Include verification
+  ansible.builtin.include_tasks: verify.yml

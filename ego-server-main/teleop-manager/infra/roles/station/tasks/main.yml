@@ -1,0 +1,36 @@
+---
+- name: Include network configuration
+  ansible.builtin.include_tasks: network.yml
+
+- name: Include Tailscale setup
+  ansible.builtin.include_tasks: tailscale.yml
+  when: station_setup_tailscale | bool
+
+- name: Include preflight (system packages)
+  ansible.builtin.include_tasks: preflight.yml
+
+- name: Include toolchain installation
+  ansible.builtin.include_tasks: toolchain.yml
+
+- name: Include deploy key setup
+  ansible.builtin.include_tasks: deploy_key.yml
+
+- name: Include code checkout
+  ansible.builtin.include_tasks: code.yml
+
+- name: Include environment profile
+  ansible.builtin.include_tasks: env_profile.yml
+
+- name: Include station app setup
+  ansible.builtin.include_tasks: station_app.yml
+
+- name: Include Dora setup
+  ansible.builtin.include_tasks: dora.yml
+  when: station_setup_dora | bool
+
+- name: Include hardware configuration
+  ansible.builtin.include_tasks: hardware.yml
+  when: station_setup_hardware | bool
+
+- name: Include verification
+  ansible.builtin.include_tasks: verify.yml

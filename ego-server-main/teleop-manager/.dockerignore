@@ -1,0 +1,49 @@
+# ─────────────────────────────────────────────────────────────
+# Docker context allowlist for Railway cloud builds
+# Only include what Dockerfile.cloud / Dockerfile.gpu need.
+# Everything excluded by default — new dirs are safe by default.
+# ─────────────────────────────────────────────────────────────
+
+# Exclude everything
+*
+
+# ── Backend dependency manifest (for uv sync layer) ──
+!backend/pyproject.toml
+!backend/uv.lock
+
+# ── Backend application code ──
+!backend/alembic.ini
+!backend/core/
+!backend/services/
+!backend/gateway/
+!backend/products/
+!backend/worker/
+
+# ── Deploy scripts ──
+!deploy/
+
+# ── RunPod processing images ──
+!ego-recorder/rust/
+!ego-recorder/src/
+!hamer-pipeline/
+!processing/
+
+# ── Re-exclude heavy/unnecessary items inside allowed paths ──
+backend/products/station/dora/
+hamer-pipeline/.venv/
+hamer-pipeline/.git/
+hamer-pipeline/ml-egodex/
+hamer-pipeline/EgoPoser/
+hamer-pipeline/tests/
+hamer-pipeline/hamer/hamer_demo_data.tar.gz
+hamer-pipeline/hamer/hamer_demo_data.tar.gz*.part
+hamer-pipeline/hamer/_DATA/hamer_demo_data.tar.gz
+# GPU model checkpoints are fetched on first container boot.
+hamer-pipeline/hamer/_DATA/hamer_ckpts/
+hamer-pipeline/hamer/_DATA/vitpose_ckpts/
+ego-recorder/rust/target/
+**/__pycache__/
+**/*.pyc
+**/*.pyo
+**/.pytest_cache/
+**/*.egg-info/

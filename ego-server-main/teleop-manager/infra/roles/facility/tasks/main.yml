@@ -1,0 +1,48 @@
+---
+- name: Include preflight checks
+  ansible.builtin.include_tasks: preflight.yml
+
+- name: Include network configuration
+  ansible.builtin.include_tasks: network.yml
+
+- name: Include credential validation
+  ansible.builtin.include_tasks: credentials.yml
+
+- name: Include Tailscale setup
+  ansible.builtin.include_tasks: tailscale.yml
+
+- name: Template environment file
+  ansible.builtin.template:
+    src: env.production.j2
+    dest: "{{ teleop_root }}/.env.production"
+    owner: "{{ ansible_user }}"
+    group: "{{ ansible_user }}"
+    mode: "0600"
+
+- name: Template Docker Compose production override
+  ansible.builtin.template:
+    src: docker-compose.production.yml.j2
+    dest: "{{ teleop_root }}/.docker-compose.minio.production.yml"
+    owner: "{{ ansible_user }}"
+    group: "{{ ansible_user }}"
+    mode: "0644"
+
+- name: Include MinIO deployment
+  ansible.builtin.include_tasks: minio.yml
+
+- name: Include Facility API deployment
+  ansible.builtin.include_tasks: facility_api.yml
+
+- name: Include nginx configuration
+  ansible.builtin.include_tasks: nginx.yml
+
+- name: Include firewall configuration
+  ansible.builtin.include_tasks: firewall.yml
+
+- name: Save credentials summary
+  ansible.builtin.template:
+    src: minio-credentials.j2
+    dest: "{{ teleop_root }}/.minio-credentials"
+    owner: "{{ ansible_user }}"
+    group: "{{ ansible_user }}"
+    mode: "0600"

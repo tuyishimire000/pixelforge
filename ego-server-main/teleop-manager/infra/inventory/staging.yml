@@ -1,0 +1,23 @@
+---
+all:
+  vars:
+    ansible_user: verlet
+    ansible_python_interpreter: /usr/bin/python3
+    teleop_repo_branch: staging
+    teleop_api_url: https://staging-api.verlet.co
+
+  children:
+    facility:
+      hosts: {}
+    station:
+      vars:
+        r2_bucket_name: robotics-datasets-staging
+        station_profile: staging
+      hosts: {}
+        # Add staging stations here:
+        # station-staging-01:
+        #   ansible_host: 100.x.y.z
+    ego:
+      vars:
+        ego_r2_bucket_name: ego-data-verlet-staging
+      hosts: {}

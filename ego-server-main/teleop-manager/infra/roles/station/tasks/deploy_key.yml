@@ -1,0 +1,29 @@
+---
+- name: Install GitHub deploy key (private)
+  ansible.builtin.copy:
+    content: "{{ github_deploy_key }}"
+    dest: "/home/{{ ansible_user }}/.ssh/id_ed25519"
+    owner: "{{ ansible_user }}"
+    group: "{{ ansible_user }}"
+    mode: "0600"
+  become: true
+  become_user: "{{ ansible_user }}"
+
+- name: Install GitHub deploy key (public)
+  ansible.builtin.copy:
+    content: "{{ github_deploy_key_pub }}\n"
+    dest: "/home/{{ ansible_user }}/.ssh/id_ed25519.pub"
+    owner: "{{ ansible_user }}"
+    group: "{{ ansible_user }}"
+    mode: "0644"
+  become: true
+  become_user: "{{ ansible_user }}"
+
+- name: Accept GitHub host key
+  ansible.builtin.known_hosts:
+    name: github.com
+    key: "github.com ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIOMqqnkVzrm0SdG6UOoqKLsabgH5C9okWi0dh2l9GKJl"
+    path: "/home/{{ ansible_user }}/.ssh/known_hosts"
+    state: present
+  become: true
+  become_user: "{{ ansible_user }}"

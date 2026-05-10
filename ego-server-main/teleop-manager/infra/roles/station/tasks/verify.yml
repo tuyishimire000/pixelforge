@@ -1,0 +1,21 @@
+---
+- name: Check API connectivity
+  ansible.builtin.uri:
+    url: "{{ teleop_api_url }}/health"
+    method: GET
+    status_code: 200
+    timeout: 10
+  register: api_check
+  retries: 3
+  delay: 2
+  until: (api_check.status | default(0)) == 200
+  failed_when: false
+
+- name: Station verification summary
+  ansible.builtin.debug:
+    msg: |
+      Station {{ inventory_hostname }} verification:
+        API connectivity: {{ 'OK' if api_check.status | default(0) == 200 else 'FAILED — credentials provisioned at runtime via facility enrollment' }}
+        Profile: {{ station_profile }}
+        Dora: {{ 'enabled' if station_setup_dora else 'skipped' }}
+        Hardware: {{ 'enabled' if station_setup_hardware else 'skipped' }}

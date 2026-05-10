@@ -1,0 +1,31 @@
+# ============================================================================
+# GPU App Image — thin layer on top of gpu-base with app code only
+# Build from teleop-manager/:
+#   docker build -f deploy/ego/Dockerfile.gpu -t verletrobotics/ego-worker-gpu-v2:<tag> .
+# Rebuilds in ~30s when only Python code changes
+# ============================================================================
+
+FROM docker.io/verletrobotics/ego-worker-gpu-base-v2:cuda118
+
+WORKDIR /app
+
+# Ego-worker pipeline deps
+COPY deploy/ego/requirements.txt /tmp/requirements.txt
+RUN pip3 install --no-cache-dir -r /tmp/requirements.txt && rm /tmp/requirements.txt
+
+# Backend code (workers + models + config)
+COPY backend/ /app/backend/
+
+# HaMeR pipeline code
+COPY hamer-pipeline/ /app/hamer-pipeline/
+
+# Restore symlink (base image has /opt/hamer; COPY brings a real dir — replace it)
+RUN rm -rf /app/hamer-pipeline/hamer && ln -sfn /opt/hamer /app/hamer-pipeline/hamer
+
+# Entrypoint
+COPY deploy/ego/entrypoint.sh /app/entrypoint.sh
+RUN chmod +x /app/entrypoint.sh
+
+ENV PYTHONPATH=/usr/local/lib/python3:/app/backend
+
+ENTRYPOINT ["/app/entrypoint.sh"]

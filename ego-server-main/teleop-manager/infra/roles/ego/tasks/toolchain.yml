@@ -1,0 +1,57 @@
+---
+# Rust + bun — required for building the ego Tauri app.
+
+- name: Check if Rust toolchain is functional
+  ansible.builtin.command:
+    cmd: "/home/{{ ansible_user }}/.cargo/bin/rustc --version"
+  register: rustc_check
+  changed_when: false
+  failed_when: false
+  become: true
+  become_user: "{{ ansible_user }}"
+
+- name: Install Rust toolchain
+  ansible.builtin.shell:
+    cmd: curl --proto '=https' --tlsv1.2 -sSf --retry 3 --retry-delay 5 https://sh.rustup.rs | sh -s -- -y --default-toolchain stable
+  become: true
+  become_user: "{{ ansible_user }}"
+  when: rustc_check.rc != 0
+  async: 900
+  poll: 30
+  retries: 3
+  delay: 10
+  register: rust_install
+  until: rust_install.rc == 0
+
+- name: Check if bun is functional
+  ansible.builtin.command:
+    cmd: "/home/{{ ansible_user }}/.bun/bin/bun --version"
+  register: bun_check
+  changed_when: false
+  failed_when: false
+  become: true
+  become_user: "{{ ansible_user }}"
+
+- name: Install bun (JavaScript runtime)
+  ansible.builtin.shell:
+    cmd: curl -fsSL --retry 3 --retry-delay 5 https://bun.sh/install | bash
+  become: true
+  become_user: "{{ ansible_user }}"
+  when: bun_check.rc != 0
+  async: 300
+  poll: 15
+  retries: 3
+  delay: 10
+  register: bun_install
+  until: bun_install.rc == 0
+
+- name: Ensure PATH entries in .bashrc
+  ansible.builtin.lineinfile:
+    path: "/home/{{ ansible_user }}/.bashrc"
+    line: "{{ item }}"
+    state: present
+  loop:
+    - 'export PATH="$HOME/.cargo/bin:$PATH"'
+    - 'export PATH="$HOME/.bun/bin:$PATH"'
+  become: true
+  become_user: "{{ ansible_user }}"

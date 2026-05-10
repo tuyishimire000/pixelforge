@@ -1,0 +1,69 @@
+---
+- name: Create ego-recorder system user
+  ansible.builtin.user:
+    name: ego-recorder
+    system: true
+    create_home: false
+    shell: /usr/sbin/nologin
+    groups:
+      - plugdev
+      - video
+    append: true
+
+- name: Create ego-recorder data directory
+  ansible.builtin.file:
+    path: "{{ ego_data_dir }}"
+    state: directory
+    owner: ego-recorder
+    group: ego-recorder
+    mode: "0750"
+
+- name: Create ego-recorder config directory
+  ansible.builtin.file:
+    path: /etc/ego-recorder
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+
+- name: Template recorder config (preserve existing)
+  ansible.builtin.template:
+    src: config.toml.j2
+    dest: /etc/ego-recorder/config.toml
+    owner: root
+    group: ego-recorder
+    mode: "0644"
+    force: false
+
+- name: Ensure logind drop-in directory exists
+  ansible.builtin.file:
+    path: /etc/systemd/logind.conf.d
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+
+- name: Install lid-close prevention config
+  ansible.builtin.copy:
+    src: 50-ego-recorder-lid.conf
+    dest: /etc/systemd/logind.conf.d/50-ego-recorder-lid.conf
+    owner: root
+    group: root
+    mode: "0644"
+
+- name: Template ego-recorder systemd service
+  ansible.builtin.template:
+    src: ego-recorder.service.j2
+    dest: /etc/systemd/system/ego-recorder.service
+    owner: root
+    group: root
+    mode: "0644"
+  notify:
+    - daemon-reload
+    - restart ego-recorder
+
+- name: Enable ego-recorder service
+  ansible.builtin.systemd:
+    name: ego-recorder
+    enabled: true
+    daemon_reload: true

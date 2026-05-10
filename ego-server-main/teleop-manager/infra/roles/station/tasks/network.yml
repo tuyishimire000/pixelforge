@@ -1,0 +1,135 @@
+---
+- name: Set station LAN IP from host_vars or auto-detect
+  ansible.builtin.set_fact:
+    station_lan_ip: "{{ station_lan_ip | default(ansible_facts.default_ipv4.address) }}"
+
+- name: Display detected LAN IP
+  ansible.builtin.debug:
+    msg: "Station LAN IP: {{ station_lan_ip }}"
+
+- name: Gather service facts for static IP detection
+  ansible.builtin.service_facts:
+  when: station_static_ip | bool
+
+- name: Get active NetworkManager connection name
+  ansible.builtin.shell: |
+    nmcli -t -f NAME,DEVICE con show --active | grep ':{{ ansible_facts["default_ipv4"]["interface"] }}$' | cut -d: -f1
+  register: nm_active_conn
+  changed_when: false
+  when:
+    - station_static_ip | bool
+    - "'NetworkManager.service' in (ansible_facts.services | default({}))"
+
+- name: Configure static IP on active connection
+  ansible.builtin.command: >
+    nmcli con mod "{{ nm_active_conn.stdout }}"
+    ipv4.addresses "{{ station_lan_ip }}/24"
+    ipv4.gateway "{{ ansible_facts['default_ipv4']['gateway'] }}"
+    ipv4.dns "8.8.8.8 1.1.1.1"
+    ipv4.method manual
+  when:
+    - station_static_ip | bool
+    - "'NetworkManager.service' in (ansible_facts.services | default({}))"
+    - nm_active_conn.stdout | length > 0
+  register: nm_static_ip
+
+- name: Reapply connection for static IP
+  ansible.builtin.command: nmcli con up "{{ nm_active_conn.stdout }}"
+  when: nm_static_ip is changed
+
+- name: Configure static IP via netplan
+  ansible.builtin.template:
+    src: netplan-static.j2
+    dest: /etc/netplan/90-station-static.yaml
+    owner: root
+    group: root
+    mode: "0600"
+  when:
+    - station_static_ip | bool
+    - "'NetworkManager.service' not in (ansible_facts.services | default({}))"
+  register: netplan_config
+
+- name: Apply netplan
+  ansible.builtin.command: netplan apply
+  when: netplan_config is changed
+  changed_when: true
+
+# --- Prefer Ethernet over WiFi ---
+# Ensures stations always route traffic via wired when available.
+
+- name: Gather service facts for NetworkManager detection
+  ansible.builtin.service_facts:
+  when: ansible_facts.services is not defined
+
+- name: List all NetworkManager connections
+  ansible.builtin.shell: |
+    nmcli -t -f NAME,TYPE con show
+  register: nm_all_connections
+  changed_when: false
+  when: "'NetworkManager.service' in (ansible_facts.services | default({}))"
+
+- name: Set low route metric on wired connections (prefer Ethernet)
+  ansible.builtin.command: >
+    nmcli con mod "{{ item.split(':')[0] }}"
+    ipv4.route-metric 100
+    ipv6.route-metric 100
+  loop: "{{ nm_all_connections.stdout_lines | default([]) }}"
+  when:
+    - "'NetworkManager.service' in (ansible_facts.services | default({}))"
+    - "':802-3-ethernet' in item"
+  changed_when: true
+
+- name: Set high route metric on WiFi connections (deprioritize WLAN)
+  ansible.builtin.command: >
+    nmcli con mod "{{ item.split(':')[0] }}"
+    ipv4.route-metric 600
+    ipv6.route-metric 600
+  loop: "{{ nm_all_connections.stdout_lines | default([]) }}"
+  when:
+    - "'NetworkManager.service' in (ansible_facts.services | default({}))"
+    - "':802-11-wireless' in item"
+  changed_when: true
+
+- name: Deploy NetworkManager dispatcher to disable WiFi when Ethernet is up
+  ansible.builtin.copy:
+    dest: /etc/NetworkManager/dispatcher.d/99-prefer-ethernet
+    owner: root
+    group: root
+    mode: "0755"
+    content: |
+      #!/bin/bash
+      # Auto-disable WiFi when any wired connection is active.
+      # Re-enable WiFi only if no wired connection remains (fallback).
+
+      IFACE="$1"
+      ACTION="$2"
+
+      case "$IFACE" in
+        eth*|en*)
+          case "$ACTION" in
+            up)
+              nmcli radio wifi off
+              logger -t prefer-ethernet "Ethernet $IFACE up — WiFi disabled"
+              ;;
+            down)
+              # Only re-enable WiFi if no other wired interface is active
+              if ! nmcli -t -f TYPE,STATE dev status | grep -q '^ethernet:connected'; then
+                nmcli radio wifi on
+                logger -t prefer-ethernet "No wired connection — WiFi re-enabled"
+              fi
+              ;;
+          esac
+          ;;
+      esac
+  notify: restart NetworkManager
+
+- name: Disable WiFi now if Ethernet is already connected
+  ansible.builtin.shell: |
+    if nmcli -t -f TYPE,STATE dev status | grep -q '^ethernet:connected'; then
+      nmcli radio wifi off
+      echo changed
+    else
+      echo ok
+    fi
+  register: wifi_disable_now
+  changed_when: "'changed' in wifi_disable_now.stdout"

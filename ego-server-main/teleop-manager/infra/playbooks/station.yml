@@ -1,0 +1,8 @@
+---
+- name: Provision station PCs
+  hosts: station
+  become: true
+
+  roles:
+    - common
+    - station

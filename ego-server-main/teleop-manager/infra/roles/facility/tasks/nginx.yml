@@ -1,0 +1,61 @@
+---
+- name: Install nginx
+  ansible.builtin.apt:
+    name: nginx
+    state: present
+
+- name: Compute LAN subnet from facility IP
+  ansible.builtin.set_fact:
+    facility_lan_subnet: "{{ facility_lan_ip | regex_replace('\\.[0-9]+$', '.0/24') }}"
+
+- name: Template nginx config for MinIO + Tailscale
+  ansible.builtin.template:
+    src: minio-tailscale.conf.j2
+    dest: /etc/nginx/sites-available/minio-tailscale
+    owner: root
+    group: root
+    mode: "0644"
+  notify: reload nginx
+
+- name: Enable nginx site
+  ansible.builtin.file:
+    src: /etc/nginx/sites-available/minio-tailscale
+    dest: /etc/nginx/sites-enabled/minio-tailscale
+    state: link
+  notify: reload nginx
+
+- name: Validate nginx configuration
+  ansible.builtin.command: nginx -t
+  register: nginx_test
+  changed_when: false
+  failed_when: nginx_test.rc != 0
+
+- name: Ensure nginx is running
+  ansible.builtin.service:
+    name: nginx
+    state: started
+    enabled: true
+
+- name: Flush handlers before verification
+  ansible.builtin.meta: flush_handlers
+
+- name: Verify LAN MinIO proxy
+  ansible.builtin.uri:
+    url: "http://{{ facility_lan_ip }}:{{ minio_host_port }}/minio/health/live"
+    method: GET
+    status_code: 200
+  register: lan_proxy_check
+  retries: 3
+  delay: 2
+  until: lan_proxy_check.status == 200
+
+- name: Verify Tailscale MinIO proxy
+  ansible.builtin.uri:
+    url: "http://{{ facility_tailscale_ip }}:{{ minio_host_port }}/minio/health/live"
+    method: GET
+    status_code: 200
+  register: ts_proxy_check
+  retries: 3
+  delay: 2
+  until: ts_proxy_check.status == 200
+  when: facility_tailscale_ip is defined

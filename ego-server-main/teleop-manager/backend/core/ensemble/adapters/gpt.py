@@ -1,0 +1,312 @@
+"""GPT-5-mini adapter with low-detail images.
+
+Sends grid frames as low-detail base64 images (85 tokens each) from
+1 third-person camera.  Uses Chat Completions API with strict JSON
+schema ``response_format`` for structured output.
+
+Uses GPT-5-mini with strict JSON schema outputs for frame-level annotations.
+"""
+
+from __future__ import annotations
+
+import base64
+import json
+import logging
+
+from openai import AsyncOpenAI
+
+from core.ensemble.adapters.base import VLMAdapter
+from core.ensemble.cost import GPT5_MINI_MODEL_ID, compute_cost
+from core.ensemble.prompt_builder import (
+    build_prompt,
+    select_cameras,
+)
+from core.ensemble.schemas import (
+    AdapterResult,
+    ArmConfig,
+    FrameAnnotation,
+    FrameSample,
+    PipelineConfig,
+)
+
+logger = logging.getLogger(__name__)
+
+MODEL_ID = GPT5_MINI_MODEL_ID
+
+
+class GPTAdapter(VLMAdapter):
+    """GPT-5-mini -- low-detail images, 1 third-person camera."""
+
+    @property
+    def name(self) -> str:
+        return "gpt"
+
+    def __init__(self, api_key: str | None = None) -> None:
+        import os
+        self.client = AsyncOpenAI(api_key=api_key or os.environ.get("OPENAI_API_KEY"))
+
+    async def annotate_episode(
+        self,
+        episode_video_paths: dict[str, str],
+        description_grid: list[FrameSample],
+        proprio_events_text: str,
+        motion_summary_text: str,
+        task_context: dict,
+        episode_fps: float,
+        config: PipelineConfig | None = None,
+        arm_config: ArmConfig | None = None,
+    ) -> AdapterResult:
+        config = config or PipelineConfig()
+        # ----------------------------------------------------------
+        # 1. Select cameras (prefer third-person, max 2)
+        # ----------------------------------------------------------
+        camera_names = list(episode_video_paths.keys())
+        selected_cameras = select_cameras(
+            camera_names,
+            max_cameras=max(1, int(config.adapter_camera_count.get("gpt", 1))),
+            selection_mode=config.camera_selection_mode,
+            allowlist=config.camera_allowlist,
+            preferred_order=config.camera_preferred_order,
+            strict=config.camera_strict,
+        )
+        if not selected_cameras:
+            raise RuntimeError("GPT-5-mini adapter: no cameras available")
+
+        # ----------------------------------------------------------
+        # 2. Extract grid frames from selected cameras
+        # ----------------------------------------------------------
+        grid_frame_indices = [fs.frame_index for fs in description_grid]
+
+        # Extract JPEG frames per camera (no resize -- GPT-5-mini low-detail
+        # downsamples to 512x512 internally)
+        per_camera_frames: dict[str, dict[int, bytes]] = {}
+        for cam_name in selected_cameras:
+            video_path = episode_video_paths[cam_name]
+            frame_data = self._extract_frames_as_jpeg(
+                video_path, grid_frame_indices, max_size=512
+            )
+            per_camera_frames[cam_name] = {fi: data for fi, data in frame_data}
+
+        # ----------------------------------------------------------
+        # 3. Build content array with low-detail images
+        # ----------------------------------------------------------
+        system_prompt, user_preamble = build_prompt(
+            proprio_events_text=proprio_events_text,
+            motion_summary_text=motion_summary_text,
+            task_context=task_context,
+            arm_config=arm_config,
+        )
+
+        content_parts: list[dict] = [
+            {"type": "text", "text": user_preamble},
+        ]
+
+        for fs in description_grid:
+            fi = fs.frame_index
+            seconds = fi / episode_fps
+            content_parts.append(
+                {"type": "text", "text": f"[Frame {fi}, {seconds:.1f}s] -- DESCRIBE THIS FRAME"}
+            )
+
+            for cam_name in selected_cameras:
+                jpeg_bytes = per_camera_frames.get(cam_name, {}).get(fi)
+                if jpeg_bytes is None:
+                    continue
+
+                b64 = base64.b64encode(jpeg_bytes).decode()
+                content_parts.append(
+                    {
+                        "type": "image_url",
+                        "image_url": {
+                            "url": f"data:image/jpeg;base64,{b64}",
+                            "detail": "low",
+                        },
+                    }
+                )
+
+        # ----------------------------------------------------------
+        # 4. Define strict JSON schema for structured output
+        # ----------------------------------------------------------
+        is_bimanual = arm_config is not None and arm_config.is_bimanual
+
+        item_properties = {
+            "frame_index": {"type": "integer"},
+            "description": {"type": "string"},
+        }
+        required_fields = ["frame_index", "description"]
+
+        if is_bimanual:
+            item_properties["left_arm_description"] = {"type": "string"}
+            item_properties["right_arm_description"] = {"type": "string"}
+            required_fields.extend(
+                [
+                    "left_arm_description",
+                    "right_arm_description",
+                ]
+            )
+
+        schema_dict = {
+            "type": "object",
+            "properties": {
+                "annotations": {
+                    "type": "array",
+                    "items": {
+                        "type": "object",
+                        "properties": item_properties,
+                        "required": required_fields,
+                        "additionalProperties": False,
+                    },
+                },
+            },
+            "required": ["annotations"],
+            "additionalProperties": False,
+        }
+
+        # ----------------------------------------------------------
+        # 5. Call Chat Completions API (NOT Responses API)
+        # ----------------------------------------------------------
+        response = await self.client.chat.completions.create(
+            model=MODEL_ID,
+            messages=[
+                {"role": "system", "content": system_prompt},
+                {"role": "user", "content": content_parts},
+            ],
+            response_format={
+                "type": "json_schema",
+                "json_schema": {
+                    "name": "episode_annotations",
+                    "strict": True,
+                    "schema": schema_dict,
+                },
+            },
+            max_completion_tokens=8192,
+        )
+
+        # ----------------------------------------------------------
+        # 6. Parse response
+        # ----------------------------------------------------------
+        raw_text = response.choices[0].message.content
+        try:
+            data = json.loads(raw_text)
+            raw_annotations = data.get("annotations", [])
+        except (json.JSONDecodeError, TypeError) as exc:
+            logger.error(
+                "GPT-5-mini: JSON parse failed. Raw response: %s", raw_text
+            )
+            raise RuntimeError(
+                f"GPT-5-mini response JSON parse error: {exc}"
+            ) from exc
+
+        annotations: list[FrameAnnotation] = []
+        for entry in raw_annotations:
+            arm_actions: dict[str, str] = {}
+            arm_descriptions: dict[str, str] = {}
+            if is_bimanual:
+                left_desc = entry.get("left_arm_description", "")
+                right_desc = entry.get("right_arm_description", "")
+                if left_desc:
+                    arm_descriptions["left"] = left_desc
+                if right_desc:
+                    arm_descriptions["right"] = right_desc
+
+            annotations.append(
+                FrameAnnotation(
+                    frame_index=entry.get("frame_index", 0),
+                    action="",
+                    description=entry.get("description", ""),
+                    arm_actions=arm_actions,
+                    arm_descriptions=arm_descriptions,
+                )
+            )
+
+        # ----------------------------------------------------------
+        # 7. Token counts and cost
+        # ----------------------------------------------------------
+        input_tokens = response.usage.prompt_tokens
+        output_tokens = response.usage.completion_tokens
+        cost_usd = compute_cost(MODEL_ID, input_tokens, output_tokens)
+
+        return AdapterResult(
+            adapter_name="gpt",
+            annotations=annotations,
+            input_tokens=input_tokens,
+            output_tokens=output_tokens,
+            cost_usd=cost_usd,
+            model_id=MODEL_ID,
+            raw_response=data,
+        )
+
+    async def regenerate_segment_narration(
+        self,
+        video_path: str,
+        start_frame: int,
+        end_frame: int,
+        label_text: str,
+        fps: float = 30.0,
+        num_frames: int = 5,
+    ) -> str:
+        """Regenerate narration for a single segment using GPT-5-mini.
+
+        Extracts evenly-spaced frames from the segment, sends them with
+        minimal context, and returns a concise narration.
+        """
+        total = end_frame - start_frame + 1
+        if total <= num_frames:
+            frame_indices = list(range(start_frame, end_frame + 1))
+        else:
+            step = total / num_frames
+            frame_indices = [int(start_frame + i * step) for i in range(num_frames)]
+
+        frame_data = self._extract_frames_as_jpeg(video_path, frame_indices, max_size=512)
+        if not frame_data:
+            return f"[Could not extract frames for segment {start_frame}-{end_frame}]"
+
+        start_sec = start_frame / fps
+        end_sec = end_frame / fps
+
+        content_parts: list[dict] = [
+            {
+                "type": "text",
+                "text": (
+                    f"This robot manipulation segment spans {start_sec:.1f}s to {end_sec:.1f}s "
+                    f"and is labeled '{label_text}'. "
+                    f"Write a concise 1-2 sentence narration describing what the robot is doing. "
+                    f"Focus on the physical actions, objects being manipulated, and spatial relationships."
+                ),
+            },
+        ]
+
+        for fi, jpeg_bytes in frame_data:
+            seconds = fi / fps
+            content_parts.append(
+                {"type": "text", "text": f"[Frame {fi}, {seconds:.1f}s]"}
+            )
+            b64 = base64.b64encode(jpeg_bytes).decode()
+            content_parts.append(
+                {
+                    "type": "image_url",
+                    "image_url": {
+                        "url": f"data:image/jpeg;base64,{b64}",
+                        "detail": "low",
+                    },
+                }
+            )
+
+        response = await self.client.chat.completions.create(
+            model=MODEL_ID,
+            messages=[
+                {
+                    "role": "system",
+                    "content": (
+                        "You are a robotics annotation assistant. "
+                        "Generate concise, factual narrations for robot manipulation segments. "
+                        "Describe what the robot arm is doing, what objects it interacts with, "
+                        "and the outcome of the action."
+                    ),
+                },
+                {"role": "user", "content": content_parts},
+            ],
+            max_completion_tokens=256,
+        )
+
+        return response.choices[0].message.content or ""

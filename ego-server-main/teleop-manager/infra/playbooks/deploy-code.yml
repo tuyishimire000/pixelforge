@@ -1,0 +1,354 @@
+---
+- name: Deploy latest code to stations
+  hosts: station
+  become: true
+
+  tasks:
+    - name: Record previous commit hash
+      ansible.builtin.command:
+        cmd: git rev-parse HEAD
+        chdir: "/home/{{ ansible_user }}/verlet-server"
+      register: pre_deploy_hash
+      changed_when: false
+      become: true
+      become_user: "{{ ansible_user }}"
+      failed_when: false
+
+    - name: Pull latest code
+      ansible.builtin.shell:
+        cmd: "git fetch origin {{ teleop_repo_branch }} && git checkout {{ teleop_repo_branch }} && git reset --hard origin/{{ teleop_repo_branch }}"
+        chdir: "/home/{{ ansible_user }}/verlet-server"
+      become: true
+      become_user: "{{ ansible_user }}"
+      register: git_pull
+      changed_when: "'HEAD is now at' in git_pull.stderr or 'HEAD is now at' in git_pull.stdout"
+
+    - name: Get current repo commit hash
+      ansible.builtin.command:
+        cmd: git rev-parse HEAD
+        chdir: "/home/{{ ansible_user }}/verlet-server"
+      register: repo_head
+      changed_when: false
+      become: true
+      become_user: "{{ ansible_user }}"
+
+    - name: Read last deployed commit hash
+      ansible.builtin.slurp:
+        src: "{{ teleop_root }}/frontend/station/.deployed-hash"
+      register: deployed_hash_file
+      failed_when: false
+
+    - name: Determine if rebuild is needed
+      ansible.builtin.set_fact:
+        station_needs_rebuild: "{{ not (station_force_skip_tauri | default(false) | bool) and (deployed_hash_file is failed or (deployed_hash_file.content | default('') | b64decode | trim) != repo_head.stdout) }}"
+
+    - name: Display rebuild status
+      ansible.builtin.debug:
+        msg: "{{ 'Rebuild needed — code changed' if station_needs_rebuild else 'Already up to date — skipping rebuild' }}"
+
+    - name: Install station frontend dependencies
+      ansible.builtin.command:
+        cmd: "/home/{{ ansible_user }}/.bun/bin/bun install --frozen-lockfile"
+        chdir: "{{ teleop_root }}/frontend/station"
+      become: true
+      become_user: "{{ ansible_user }}"
+      environment:
+        PATH: "/home/{{ ansible_user }}/.bun/bin:/usr/local/bin:/usr/bin:/bin"
+      when: station_needs_rebuild
+      register: bun_install
+      changed_when: "'added' in bun_install.stdout or 'installed' in bun_install.stdout"
+
+    - name: Rebuild station app
+      ansible.builtin.shell:
+        cmd: "/home/{{ ansible_user }}/.bun/bin/bunx tauri build --bundles deb"
+        chdir: "{{ teleop_root }}/frontend/station"
+      become: true
+      become_user: "{{ ansible_user }}"
+      environment:
+        PATH: "/home/{{ ansible_user }}/.cargo/bin:/home/{{ ansible_user }}/.bun/bin:/home/{{ ansible_user }}/.local/bin:/usr/local/bin:/usr/bin:/bin"
+      when: station_needs_rebuild
+      async: 1800
+      poll: 30
+
+    - name: Find rebuilt .deb package
+      ansible.builtin.find:
+        paths: "{{ teleop_root }}/frontend/station/src-tauri/target/release/bundle/deb"
+        patterns: "*.deb"
+      register: station_deb_files
+      when: station_needs_rebuild
+
+    - name: Install updated station .deb
+      ansible.builtin.command:
+        cmd: "dpkg -i {{ (station_deb_files.files | sort(attribute='mtime') | last).path }}"
+      when:
+        - station_needs_rebuild
+        - station_deb_files.files | length > 0
+
+    - name: Restore station launcher .desktop (dpkg overwrites it)
+      ansible.builtin.copy:
+        dest: /usr/share/applications/station.desktop
+        owner: root
+        group: root
+        mode: "0644"
+        content: |
+          [Desktop Entry]
+          Categories=
+          Comment=Teleop Station
+          Exec=station-launch
+          StartupWMClass=station
+          Icon=station
+          Name=Teleop Station
+          Terminal=false
+          Type=Application
+      when: station_needs_rebuild
+
+    - name: Record deployed commit hash
+      ansible.builtin.copy:
+        content: "{{ repo_head.stdout }}\n"
+        dest: "{{ teleop_root }}/frontend/station/.deployed-hash"
+        owner: "{{ ansible_user }}"
+        group: "{{ ansible_user }}"
+        mode: "0644"
+      when: station_needs_rebuild
+
+    - name: Sync Dora Python dependencies
+      ansible.builtin.command:
+        cmd: "/home/{{ ansible_user }}/.local/bin/uv sync --frozen"
+        chdir: "{{ teleop_root }}/backend/products/station/dora"
+      become: true
+      become_user: "{{ ansible_user }}"
+      environment:
+        PATH: "/home/{{ ansible_user }}/.cargo/bin:/home/{{ ansible_user }}/.local/bin:/usr/local/bin:/usr/bin:/bin"
+      when: station_setup_dora | default(true) | bool
+      register: uv_sync
+      changed_when: "'Installed' in uv_sync.stdout"
+
+    - name: Rebuild Rust recorder
+      ansible.builtin.command:
+        cmd: "/home/{{ ansible_user }}/.local/bin/maturin develop --release"
+        chdir: "{{ teleop_root }}/backend/products/station/dora/operators/rust/teleop_recorder"
+      become: true
+      become_user: "{{ ansible_user }}"
+      environment:
+        PATH: "/home/{{ ansible_user }}/.cargo/bin:/home/{{ ansible_user }}/.local/bin:/usr/local/bin:/usr/bin:/bin"
+        VIRTUAL_ENV: "{{ teleop_root }}/backend/products/station/dora/.venv"
+      when: station_setup_dora | default(true) | bool
+      register: maturin_build
+      changed_when: "'Built' in maturin_build.stdout"
+
+    - name: Log deployment to controller
+      delegate_to: localhost
+      become: false
+      ansible.builtin.lineinfile:
+        path: "{{ playbook_dir }}/../deploy.log"
+        line: "{{ ansible_facts.date_time.iso8601 }} | {{ inventory_hostname }} | {{ pre_deploy_hash.stdout | default('unknown') }} → {{ repo_head.stdout }} | tauri_rebuild={{ station_needs_rebuild }} | user={{ lookup('env', 'USER') }}"
+        create: true
+        mode: "0644"
+
+- name: Deploy latest code to ego devices (app mode)
+  hosts: ego
+  become: true
+
+  tasks:
+    # --- Tauri app deployment ---
+    - name: Record previous commit hash
+      ansible.builtin.command:
+        cmd: git rev-parse HEAD
+        chdir: "/home/{{ ansible_user }}/verlet-server"
+      register: pre_deploy_hash
+      changed_when: false
+      become: true
+      become_user: "{{ ansible_user }}"
+      failed_when: false
+      when: ego_setup_app | default(true) | bool
+
+    - name: Pull latest code (verlet-server)
+      ansible.builtin.shell:
+        cmd: "git fetch origin {{ teleop_repo_branch }} && git checkout {{ teleop_repo_branch }} && git reset --hard origin/{{ teleop_repo_branch }}"
+        chdir: "/home/{{ ansible_user }}/verlet-server"
+      become: true
+      become_user: "{{ ansible_user }}"
+      register: git_pull
+      changed_when: "'HEAD is now at' in git_pull.stderr or 'HEAD is now at' in git_pull.stdout"
+      when: ego_setup_app | default(true) | bool
+
+    - name: Update ego-recorder submodule
+      ansible.builtin.command:
+        cmd: git submodule update --init --recursive ego-recorder
+        chdir: "/home/{{ ansible_user }}/verlet-server"
+      become: true
+      become_user: "{{ ansible_user }}"
+      register: submodule_update
+      changed_when: "'Submodule path' in submodule_update.stdout"
+      when: ego_setup_app | default(true) | bool
+
+    - name: Get current repo commit hash
+      ansible.builtin.command:
+        cmd: git rev-parse HEAD
+        chdir: "/home/{{ ansible_user }}/verlet-server"
+      register: repo_head
+      changed_when: false
+      become: true
+      become_user: "{{ ansible_user }}"
+      when: ego_setup_app | default(true) | bool
+
+    - name: Read last deployed commit hash
+      ansible.builtin.slurp:
+        src: "{{ teleop_root }}/frontend/ego/.deployed-hash"
+      register: deployed_hash_file
+      failed_when: false
+      when: ego_setup_app | default(true) | bool
+
+    - name: Determine if rebuild is needed
+      ansible.builtin.set_fact:
+        ego_needs_rebuild: "{{ not (ego_force_skip_tauri | default(false) | bool) and (deployed_hash_file is failed or (deployed_hash_file.content | default('') | b64decode | trim) != repo_head.stdout) }}"
+      when: ego_setup_app | default(true) | bool
+
+    - name: Display rebuild status
+      ansible.builtin.debug:
+        msg: "{{ 'Rebuild needed — code changed' if ego_needs_rebuild else 'Already up to date — skipping rebuild' }}"
+      when: ego_setup_app | default(true) | bool
+
+    - name: Install ego app frontend dependencies
+      ansible.builtin.command:
+        cmd: "/home/{{ ansible_user }}/.bun/bin/bun install --frozen-lockfile"
+        chdir: "{{ teleop_root }}/frontend/ego"
+      become: true
+      become_user: "{{ ansible_user }}"
+      environment:
+        PATH: "/home/{{ ansible_user }}/.bun/bin:/usr/local/bin:/usr/bin:/bin"
+      when: ego_setup_app | default(true) | bool and ego_needs_rebuild | default(false)
+      register: bun_install
+      changed_when: "'added' in bun_install.stdout or 'installed' in bun_install.stdout"
+
+    - name: Rebuild ego app
+      ansible.builtin.shell:
+        cmd: "/home/{{ ansible_user }}/.bun/bin/bunx tauri build --bundles deb"
+        chdir: "{{ teleop_root }}/frontend/ego"
+      become: true
+      become_user: "{{ ansible_user }}"
+      environment:
+        PATH: "/home/{{ ansible_user }}/.cargo/bin:/home/{{ ansible_user }}/.bun/bin:/home/{{ ansible_user }}/.local/bin:/usr/local/bin:/usr/bin:/bin"
+      when: ego_setup_app | default(true) | bool and ego_needs_rebuild | default(false)
+      async: 1800
+      poll: 30
+
+    - name: Find rebuilt .deb package
+      ansible.builtin.find:
+        paths: "{{ teleop_root }}/frontend/ego/src-tauri/target/release/bundle/deb"
+        patterns: "*.deb"
+      register: ego_deb_files
+      when: ego_setup_app | default(true) | bool and ego_needs_rebuild | default(false)
+
+    - name: Install updated ego app .deb
+      ansible.builtin.command:
+        cmd: "dpkg -i {{ (ego_deb_files.files | sort(attribute='mtime') | last).path }}"
+      when:
+        - ego_setup_app | default(true) | bool
+        - ego_needs_rebuild | default(false)
+        - ego_deb_files.files | default([]) | length > 0
+
+    - name: Restore ego app launcher .desktop (dpkg overwrites it)
+      ansible.builtin.copy:
+        dest: /usr/share/applications/ego-recorder-app.desktop
+        owner: root
+        group: root
+        mode: "0644"
+        content: |
+          [Desktop Entry]
+          Categories=
+          Comment=Ego Recorder
+          Exec=ego-launch
+          StartupWMClass=ego-recorder-app
+          Icon=ego-recorder-app
+          Name=Ego Recorder
+          Terminal=false
+          Type=Application
+      when: ego_setup_app | default(true) | bool and ego_needs_rebuild | default(false)
+
+    - name: Record deployed commit hash
+      ansible.builtin.copy:
+        content: "{{ repo_head.stdout }}\n"
+        dest: "{{ teleop_root }}/frontend/ego/.deployed-hash"
+        owner: "{{ ansible_user }}"
+        group: "{{ ansible_user }}"
+        mode: "0644"
+      when: ego_setup_app | default(true) | bool and ego_needs_rebuild | default(false)
+
+    # --- Headless C++ recorder deployment ---
+    - name: Pull latest headless recorder code
+      ansible.builtin.shell:
+        cmd: "git fetch origin {{ ego_repo_branch | default('main') }} && git checkout {{ ego_repo_branch | default('main') }} && git reset --hard origin/{{ ego_repo_branch | default('main') }}"
+        chdir: "{{ ego_root }}"
+      register: headless_git_pull
+      changed_when: "'HEAD is now at' in headless_git_pull.stderr or 'HEAD is now at' in headless_git_pull.stdout"
+      when: ego_setup_headless | default(false) | bool
+
+    - name: Configure ego-recorder build
+      ansible.builtin.command:
+        cmd: "cmake -B build -DCMAKE_BUILD_TYPE=Release"
+        chdir: "{{ ego_root }}"
+      register: cmake_configure
+      changed_when: "'Configuring done' in cmake_configure.stdout"
+      when: ego_setup_headless | default(false) | bool
+
+    - name: Rebuild ego-recorder
+      ansible.builtin.command:
+        cmd: "cmake --build build --parallel {{ ansible_processor_vcpus | default(4) }}"
+        chdir: "{{ ego_root }}"
+      register: ego_build
+      changed_when: "'Built target' in ego_build.stdout"
+      when: ego_setup_headless | default(false) | bool
+
+    - name: Install updated headless binary
+      ansible.builtin.copy:
+        src: "{{ ego_root }}/build/ego-recorder"
+        dest: /usr/local/bin/ego-recorder
+        mode: "0755"
+        remote_src: true
+      notify: restart ego-recorder
+      when: ego_setup_headless | default(false) | bool
+
+    # --- Pi uploader script update ---
+    - name: Update Pi uploader script
+      ansible.builtin.copy:
+        src: "{{ playbook_dir }}/../scripts/ego-pi-uploader.sh"
+        dest: /opt/ego-pi-uploader/ego-pi-uploader.sh
+        owner: root
+        group: root
+        mode: "0755"
+      register: pi_script_update
+      when: ego_setup_pi_uploader | default(false) | bool
+
+    - name: Restart Pi uploader if script changed
+      ansible.builtin.systemd:
+        name: ego-pi-uploader
+        state: restarted
+      when: ego_setup_pi_uploader | default(false) | bool and pi_script_update.changed | default(false)
+
+    # --- Logging ---
+    - name: Get final commit hash for logging
+      ansible.builtin.command:
+        cmd: git rev-parse HEAD
+        chdir: "{{ '/home/' + ansible_user + '/verlet-server' if ego_setup_app | default(true) | bool else ego_root }}"
+      register: final_hash
+      changed_when: false
+      become: true
+      become_user: "{{ ansible_user }}"
+      failed_when: false
+      when: ego_setup_app | default(true) | bool or ego_setup_headless | default(false) | bool
+
+    - name: Log deployment to controller
+      delegate_to: localhost
+      become: false
+      ansible.builtin.lineinfile:
+        path: "{{ playbook_dir }}/../deploy.log"
+        line: "{{ ansible_facts.date_time.iso8601 }} | {{ inventory_hostname }} | {{ pre_deploy_hash.stdout | default('unknown') }} → {{ final_hash.stdout | default('n/a') }} | app={{ ego_setup_app | default(true) }} headless={{ ego_setup_headless | default(false) }} pi_uploader={{ ego_setup_pi_uploader | default(false) }} tauri_rebuild={{ ego_needs_rebuild | default(false) }} | user={{ lookup('env', 'USER') }}"
+        create: true
+        mode: "0644"
+
+  handlers:
+    - name: restart ego-recorder
+      ansible.builtin.systemd:
+        name: ego-recorder
+        state: restarted

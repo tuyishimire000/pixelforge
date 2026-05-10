@@ -1,0 +1,46 @@
+---
+- name: Install Tailscale
+  ansible.builtin.shell:
+    cmd: curl -fsSL https://tailscale.com/install.sh | sh
+    creates: /usr/bin/tailscale
+
+- name: Enable and start tailscaled
+  ansible.builtin.systemd:
+    name: tailscaled
+    enabled: true
+    state: started
+
+- name: Check Tailscale status
+  ansible.builtin.command: tailscale status --json
+  register: ts_status
+  changed_when: false
+  failed_when: false
+
+- name: Connect Tailscale
+  ansible.builtin.command: >-
+    tailscale up
+    --authkey="{{ tailscale_authkey }}"
+    --hostname="{{ inventory_hostname }}"
+    --ssh
+  when: >
+    ts_status.rc != 0 or
+    (ts_status.stdout | from_json).BackendState | default('') != 'Running'
+  changed_when: true
+  no_log: true
+
+- name: Enable Tailscale SSH
+  ansible.builtin.command: tailscale set --ssh
+  changed_when: false
+
+- name: Disable Tailscale auto-update (prevents logout on auto-upgrade)
+  ansible.builtin.command: tailscale set --auto-update=false
+  changed_when: false
+
+- name: Get Tailscale IPv4 address
+  ansible.builtin.command: tailscale ip -4
+  register: ts_ip
+  changed_when: false
+
+- name: Display Tailscale IP
+  ansible.builtin.debug:
+    msg: "Tailscale IP: {{ ts_ip.stdout | trim }}"

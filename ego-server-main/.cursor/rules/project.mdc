@@ -1,0 +1,127 @@
+---
+description: Teleop Manager project conventions and architecture
+alwaysApply: true
+---
+
+# Teleop Manager
+
+Distributed platform for coordinating teleoperation data collection across fleets of robotic stations. Managers create tasks, operators use a desktop app to control robot arms, record demonstration episodes, and upload datasets to centralized storage.
+
+All development happens inside `teleop-manager/`.
+
+## Architecture
+
+Three physically separate deployments share one codebase:
+
+1. **Central API** (`backend/`) — FastAPI + PostgreSQL, task management, auth, QC, VLM annotation
+2. **Station App** (`frontend/station/`) — Tauri 2 desktop client (Rust backend + React frontend)
+3. **Manager Dashboard** (`frontend/webapp/`) — Bun + React SPA
+
+Plus a **Dora dataflow** layer (`backend/products/station/dora/`) for real-time robot control and a **Rust recorder** (`backend/products/station/dora/operators/rust/teleop_recorder/`) providing high-performance H.264 encoding via PyO3.
+
+### Backend Layering (strictly enforced by import-linter)
+
+```
+gateway/      → mounts all service routers, CORS, rate limiting
+services/     → 17 independent modules (never cross-import each other)
+core/         → all domain logic (never imports from services or gateway)
+  domains/    → 19 bounded contexts (model + repo + schema + lifecycle)
+  rules/      → pure functions (state machines, compatibility)
+  events/     → domain event bus
+  workflows/  → cross-domain orchestrations
+  base/       → DeclarativeBase + BaseRepository[T] (circular-import firewall)
+  infrastructure/ → config, database, S3
+```
+
+**The rule: arrows only point down.** `import-linter` enforces this in CI.
+
+### Service Module Convention
+
+Each service follows: `services/{name}/app.py` (FastAPI sub-app), `routes.py` (endpoints), optionally `workflows.py` and `schema_{name}.py`.
+
+### Domain Convention
+
+Each domain: `core/domains/{name}/model.py` (ORM), `repository.py` (extends BaseRepository[T]), `schema.py` (Pydantic), optionally `lifecycle.py` (state transitions).
+
+Import models from barrels: `from core.models import Episode`, repos from `from core.repository import EpisodeRepo`. Import base classes directly: `from core.base.model import Base`, `from core.base.repository import BaseRepository`.
+
+## Common Commands
+
+All commands assume you're in `teleop-manager/`.
+
+### Development
+
+```bash
+./scripts/dev/dev.sh              # Start all services
+./scripts/dev/dev.sh --seed       # Start + seed test data
+./scripts/dev/dev.sh stop         # Stop all
+./scripts/dev/dev.sh status       # Health check
+./scripts/dev/dev.sh logs api     # Tail specific service logs
+```
+
+### Backend (from `teleop-manager/backend/`)
+
+```bash
+PYTHONPATH=. python -m pytest tests/ -v --tb=short    # Run tests
+PYTHONPATH=. python -m pytest tests/test_auth.py -v    # Single test file
+PYTHONPATH=. lint-imports                               # Architectural boundary check
+PYTHONPATH=. uvicorn gateway.main:app --reload --port 8000  # Run API server
+PYTHONPATH=. alembic -c api/alembic.ini upgrade head        # Database migrations
+PYTHONPATH=. alembic -c api/alembic.ini revision --autogenerate -m "description"  # New migration
+```
+
+### Frontend Webapp (from `teleop-manager/frontend/webapp/`)
+
+```bash
+bun install
+bun run dev        # Dev server on :3000
+bun run build
+```
+
+### Frontend Station (from `teleop-manager/frontend/station/`)
+
+```bash
+bun install
+bun run dev        # Vite dev on :1420
+bun run tauri dev  # Full Tauri app (compiles Rust, first build takes 2-5 min)
+```
+
+## CI Quality Gates
+
+Defined in `.github/workflows/quality.yml`, all run from `teleop-manager/backend/`:
+
+1. **lint-imports** — architectural boundary enforcement
+2. **pytest** — full test suite against PostgreSQL
+3. **alembic upgrade head** — migrations apply cleanly
+4. **schema drift check** — no unmigrated model changes
+
+## Critical Gotcha: PYTHONPATH
+
+`uv run` does NOT add the current directory to `sys.path`. When running backend tools manually, always:
+```bash
+export PYTHONPATH="/path/to/teleop-manager/backend"
+```
+
+## Tech Stack
+
+| Component | Stack |
+|-----------|-------|
+| Backend API | FastAPI, SQLAlchemy 2 (async), asyncpg, PostgreSQL 16+ |
+| Auth | JWT (HS256) for operators, Ed25519 (TOFU) for stations |
+| Storage | MinIO (S3-compatible), boto3 |
+| Webapp | Bun, React 19, TanStack Query/Table, Zustand, Tailwind 4, shadcn/ui |
+| Station | Tauri 2, React 19, Zustand, Tailwind 4, Vite 7 |
+| Recorder | Rust + PyO3, ffmpeg-next, parquet |
+| Robot Control | Dora dataflow framework |
+| Testing | pytest + pytest-asyncio (asyncio_mode = "auto") |
+| Background Jobs | taskiq + arq |
+
+## Frontend Conventions
+
+- **Never use raw HTML `<select>` elements.** Always use the shadcn/ui `Select` component (`@/components/ui/select`). Native `<select>` renders with OS-default styling that breaks in dark mode.
+- Radix Select does not support empty string `""` as a `SelectItem` value. Use a sentinel like `"all"` or `"auto"` and convert at the `onValueChange` boundary.
+- The webapp uses Bun exclusively. Prefer Bun APIs over Node.js equivalents.
+
+## Dataset Format
+
+Episodes use LeRobot v2.1: Parquet files for observation/action data, H.264 MP4 per camera, JSON metadata in `meta/`.

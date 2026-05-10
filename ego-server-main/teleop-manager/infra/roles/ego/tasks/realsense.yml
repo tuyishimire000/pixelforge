@@ -1,0 +1,70 @@
+---
+- name: Check if RealSense SDK is already installed (pkg-config)
+  ansible.builtin.command: pkg-config --exists realsense2
+  register: rs_pkgconfig
+  changed_when: false
+  failed_when: false
+
+- name: Check for ROS 2 Jazzy RealSense
+  ansible.builtin.stat:
+    path: /opt/ros/jazzy/lib/x86_64-linux-gnu/librealsense2.so
+  register: rs_ros2
+
+- name: Configure ldconfig for ROS 2 Jazzy RealSense
+  ansible.builtin.copy:
+    content: "/opt/ros/jazzy/lib/x86_64-linux-gnu\n"
+    dest: /etc/ld.so.conf.d/ros2-jazzy.conf
+    owner: root
+    group: root
+    mode: "0644"
+  when:
+    - rs_pkgconfig.rc != 0
+    - rs_ros2.stat.exists
+  register: ros2_ldconfig
+
+- name: Run ldconfig for ROS 2
+  ansible.builtin.command: ldconfig
+  when: ros2_ldconfig is changed
+  changed_when: true
+
+- name: Check if librealsense2-dev is installed via apt
+  ansible.builtin.command: dpkg -s librealsense2-dev
+  register: rs_dpkg
+  changed_when: false
+  failed_when: false
+
+- name: Install RealSense SDK via Intel apt repo
+  when:
+    - rs_pkgconfig.rc != 0
+    - not rs_ros2.stat.exists
+    - rs_dpkg.rc != 0
+  block:
+    - name: Create apt keyrings directory
+      ansible.builtin.file:
+        path: /etc/apt/keyrings
+        state: directory
+        mode: "0755"
+
+    - name: Download Intel RealSense GPG key
+      ansible.builtin.get_url:
+        url: https://librealsense.intel.com/Debian/librealsense.pgp
+        dest: /etc/apt/keyrings/librealsense.pgp
+        mode: "0644"
+
+    - name: Add Intel RealSense apt repository
+      ansible.builtin.apt_repository:
+        repo: "deb [signed-by=/etc/apt/keyrings/librealsense.pgp] https://librealsense.intel.com/Debian/apt-repo {{ ansible_distribution_release }} main"
+        state: present
+        filename: librealsense
+
+    - name: Install librealsense2 packages
+      ansible.builtin.apt:
+        name:
+          - librealsense2-utils
+          - librealsense2-dev
+        state: present
+        update_cache: true
+
+  rescue:
+    - name: "Fallback: Build RealSense SDK from source"
+      ansible.builtin.include_tasks: realsense_source.yml

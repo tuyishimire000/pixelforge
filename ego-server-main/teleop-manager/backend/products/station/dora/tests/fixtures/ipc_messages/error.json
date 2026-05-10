@@ -1,0 +1,8 @@
+{
+  "v": 1,
+  "id": "req-c9d0e1f2",
+  "ts": 1706886412000,
+  "type": "error",
+  "code": "LEASE_NOT_HELD",
+  "message": "Command requires control lease"
+}

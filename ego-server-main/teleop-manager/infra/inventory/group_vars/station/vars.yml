@@ -1,0 +1,11 @@
+---
+station_profile: production
+station_setup_dora: true
+station_setup_hardware: false
+station_can_bitrate: 1000000
+recorder_dataset_root: "{{ teleop_root }}/recordings"
+
+# Storage — R2 direct upload
+# Credentials (r2_endpoint_url, r2_access_key_id, r2_secret_access_key)
+# inherited from group_vars/all/vault.yml.
+r2_bucket_name: robotics-datasets

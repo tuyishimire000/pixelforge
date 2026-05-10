@@ -1,0 +1,8 @@
+---
+- name: Clone or update ego-recorder repository
+  ansible.builtin.git:
+    repo: "{{ ego_repo_url }}"
+    dest: "{{ ego_root }}"
+    version: "{{ ego_repo_branch | default('main') }}"
+    accept_hostkey: true
+    force: false

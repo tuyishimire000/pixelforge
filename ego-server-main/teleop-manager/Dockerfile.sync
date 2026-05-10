@@ -1,0 +1,9 @@
+FROM python:3.12-slim
+
+RUN pip install --no-cache-dir boto3
+
+COPY scripts/util/sync_minio_to_r2.py /app/sync_minio_to_r2.py
+
+WORKDIR /app
+
+CMD ["python", "sync_minio_to_r2.py", "--loop"]

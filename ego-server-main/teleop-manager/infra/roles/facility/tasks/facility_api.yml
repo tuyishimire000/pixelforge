@@ -1,0 +1,44 @@
+---
+- name: Start Facility API via Docker Compose (with profile)
+  community.docker.docker_compose_v2:
+    project_src: "{{ teleop_root }}"
+    project_name: "{{ facility_docker_project }}"
+    files:
+      - docker-compose.minio.yml
+      - .docker-compose.minio.production.yml
+    profiles:
+      - facility
+    state: present
+    pull: missing
+    build: always
+
+- name: Wait for Facility API to be healthy
+  ansible.builtin.uri:
+    url: "http://127.0.0.1:{{ facility_api_port }}/health"
+    method: GET
+    status_code: 200
+  register: facility_health
+  retries: 15
+  delay: 3
+  until: facility_health.status == 200
+
+- name: Generate enrollment token
+  ansible.builtin.uri:
+    url: "http://127.0.0.1:{{ facility_api_port }}/facility/admin/enrollment-tokens"
+    method: POST
+    headers:
+      Authorization: "Bearer {{ facility_admin_token }}"
+      Content-Type: application/json
+    body_format: json
+    body:
+      name: "ansible-generated"
+      max_uses: 50
+      expires_in_hours: 720
+    status_code: [200, 201]
+  register: enrollment_result
+  no_log: true
+
+- name: Display enrollment token
+  ansible.builtin.debug:
+    msg: "Enrollment token: {{ enrollment_result.json.token | default('see API response') }}"
+  when: enrollment_result is succeeded

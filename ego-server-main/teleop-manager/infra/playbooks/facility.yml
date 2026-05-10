@@ -1,0 +1,23 @@
+---
+- name: Provision facility servers
+  hosts: facility
+  become: true
+
+  roles:
+    - common
+    - facility
+
+  post_tasks:
+    - name: Facility provisioning summary
+      ansible.builtin.debug:
+        msg: |
+          ╔══════════════════════════════════════════════════╗
+          ║  Facility {{ inventory_hostname }} provisioned   ║
+          ╠══════════════════════════════════════════════════╣
+          ║  LAN IP:       {{ facility_lan_ip }}
+          ║  Tailscale IP: {{ facility_tailscale_ip | default('N/A') }}
+          ║  MinIO API:    http://{{ facility_lan_ip }}:{{ minio_host_port }}
+          ║  MinIO Console:http://{{ facility_lan_ip }}:{{ minio_console_host_port }}
+          ║  Facility API: http://{{ facility_lan_ip }}:{{ facility_api_port }}
+          ║  Credentials:  {{ teleop_root }}/.minio-credentials
+          ╚══════════════════════════════════════════════════╝

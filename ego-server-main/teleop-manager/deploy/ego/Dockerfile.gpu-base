@@ -1,0 +1,133 @@
+# ============================================================================
+# GPU Base Image — heavy deps that rarely change (PyTorch, HaMeR, detectron2)
+# Build from teleop-manager/:
+#   docker build -f deploy/ego/Dockerfile.gpu-base -t verletrobotics/ego-worker-gpu-base-v2:cuda118 .
+# Rebuild: only when ML deps or system packages change
+# ============================================================================
+
+# === BUILD STAGE: ffmpeg 7.1 + Rust binaries ===
+FROM ubuntu:22.04 AS builder
+
+ENV DEBIAN_FRONTEND=noninteractive
+
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    build-essential pkg-config git curl ca-certificates \
+    libzstd-dev clang libclang-dev nasm yasm libx264-dev \
+    && rm -rf /var/lib/apt/lists/*
+
+RUN git clone --depth 1 --branch n7.1 https://github.com/FFmpeg/FFmpeg.git /tmp/FFmpeg \
+    && cd /tmp/FFmpeg \
+    && ./configure \
+        --prefix=/usr/local \
+        --enable-shared \
+        --disable-static \
+        --disable-doc \
+        --disable-programs \
+        --enable-gpl \
+        --enable-nonfree \
+        --enable-libx264 \
+    && make -j"$(nproc)" \
+    && make install \
+    && ldconfig \
+    && rm -rf /tmp/FFmpeg
+
+RUN curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y
+ENV PATH="/root/.cargo/bin:${PATH}"
+
+COPY ego-recorder/rust/ /build/ego-recorder/rust/
+
+ENV PKG_CONFIG_PATH=/usr/local/lib/pkgconfig
+ENV LIBCLANG_PATH=/usr/lib/llvm-14/lib
+RUN cd /build/ego-recorder/rust \
+    && cargo build --release -p ego-convert -p ego-qc
+
+RUN cd /build/ego-recorder/rust/zdepth-sys \
+    && g++ -shared -fPIC -O2 -o /build/libzdepth_c.so \
+        zdepth_c.cpp vendor/src/zdepth.cpp \
+        -Ivendor/include -lzstd
+
+RUN cp -L /usr/lib/x86_64-linux-gnu/libx264.so.* /build/
+
+COPY ego-recorder/src/ /build/ego-recorder/src/
+
+# === RUNTIME STAGE (GPU) ===
+FROM nvidia/cuda:11.8.0-cudnn8-devel-ubuntu22.04
+
+ENV DEBIAN_FRONTEND=noninteractive
+
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    python3 python3-pip python3-dev \
+    git wget curl ca-certificates \
+    libzstd1 \
+    libegl1 libgles2 libgl1 libglvnd-dev \
+    libglib2.0-0 libsm6 libxext6 libxrender-dev \
+    libosmesa6-dev freeglut3-dev \
+    ffmpeg zstd \
+    && rm -rf /var/lib/apt/lists/*
+
+COPY --from=builder /usr/local/lib/libav*.so* /usr/local/lib/
+COPY --from=builder /usr/local/lib/libsw*.so* /usr/local/lib/
+COPY --from=builder /usr/local/lib/libpostproc*.so* /usr/local/lib/
+COPY --from=builder /build/libx264.so.* /usr/local/lib/
+RUN ldconfig
+COPY --from=builder /build/ego-recorder/rust/target/release/ego-convert /usr/local/bin/
+COPY --from=builder /build/ego-recorder/rust/target/release/ego-qc /usr/local/bin/
+COPY --from=builder /build/libzdepth_c.so /usr/local/lib/libzdepth_c.so
+
+COPY --from=builder /build/ego-recorder/src/ /tmp/ego-recorder/src/
+COPY --from=builder /usr/local/lib/pkgconfig/ /usr/local/lib/pkgconfig/
+COPY --from=builder /usr/local/include/ /usr/local/include/
+COPY deploy/ego/egorec_reader.cmake /tmp/egorec_reader/CMakeLists.txt
+RUN apt-get update && apt-get install -y --no-install-recommends \
+        cmake build-essential pkg-config libzstd-dev python3-dev \
+    && cd /tmp/egorec_reader \
+    && PKG_CONFIG_PATH=/usr/local/lib/pkgconfig cmake -B build \
+        -DCMAKE_BUILD_TYPE=Release \
+        -DEGO_RECORDER_SRC=/tmp/ego-recorder \
+    && cmake --build build --parallel \
+    && mkdir -p /usr/local/lib/python3 \
+    && cp build/egorec_reader*.so /usr/local/lib/python3/ \
+    && rm -rf /tmp/egorec_reader /tmp/ego-recorder \
+    && rm -rf /var/lib/apt/lists/*
+
+# --- Python dependencies ---
+RUN pip3 install --no-cache-dir --upgrade pip wheel "setuptools<81"
+
+RUN pip3 install --no-cache-dir \
+    torch torchvision torchaudio \
+    --index-url https://download.pytorch.org/whl/cu118
+
+RUN git clone --recursive https://github.com/geopavlakos/hamer.git /opt/hamer
+
+WORKDIR /opt/hamer
+
+RUN pip3 install --no-cache-dir "numpy<2"
+RUN pip3 install --no-cache-dir \
+    'git+https://github.com/facebookresearch/detectron2.git' --no-build-isolation
+RUN pip3 install --no-cache-dir \
+    'git+https://github.com/mattloper/chumpy' --no-build-isolation
+RUN pip3 install --no-cache-dir cython
+RUN pip3 install --no-cache-dir xtcocotools
+RUN pip3 install --no-cache-dir -e ".[all]" --no-deps
+RUN pip3 install --no-cache-dir "mmcv>=1.3.8,<=1.5.0" --no-build-isolation
+RUN pip3 install --no-cache-dir -v -e third-party/ViTPose
+RUN pip3 install --no-cache-dir "numpy<2" \
+    gdown "opencv-python<4.10" pyrender pytorch-lightning \
+    scikit-image smplx==0.1.28 yacs timm einops pandas \
+    hydra-core hydra-submitit-launcher hydra-colorlog pyrootutils \
+    rich webdataset trimesh scipy h5py pyarrow open3d rerun-sdk
+
+RUN mkdir -p /opt/hamer/_DATA/data/mano
+COPY hamer-pipeline/models/MANO_RIGHT.pkl /opt/hamer/_DATA/data/mano/
+
+RUN mkdir -p /app/hamer-pipeline \
+    && ln -s /opt/hamer /app/hamer-pipeline/hamer
+
+ENV SCRATCH_DIR=/runpod-volume
+ENV LD_LIBRARY_PATH=/usr/local/lib
+ENV HAMER_PIPELINE_DIR=/app/hamer-pipeline
+ENV ZDEPTH_C_LIB=/usr/local/lib/libzdepth_c.so
+ENV PYTHONPATH=/usr/local/lib/python3:/app/backend
+ENV PYOPENGL_PLATFORM=osmesa
+
+WORKDIR /app

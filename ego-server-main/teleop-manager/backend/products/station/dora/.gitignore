@@ -1,0 +1,29 @@
+# Virtual environments
+.venv/
+venv/
+
+# Node (in case it gets added again)
+node_modules/
+
+# Pytest cache
+.pytest_cache/
+
+# Dora output directories (contain session logs with UUIDs)
+out/
+dataflows/out/
+dataflows/generated/out/
+
+# Dora session files (auto-generated)
+*.dora-session.yaml
+
+# Python cache
+__pycache__/
+*.py[cod]
+*$py.class
+
+# Rust build artifacts
+**/target/
+
+# Log files
+*.log
+log_*.txt

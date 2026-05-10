@@ -1,0 +1,76 @@
+# Environment files (contain secrets)
+.env
+.env.production
+backend/.env
+
+# Python
+__pycache__/
+*.pyc
+*.pyo
+*.egg-info/
+*.eggs/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# Virtual environments
+.venv/
+venv/
+
+# Rust build artifacts
+target/
+*.so
+
+# Node / Bun
+node_modules/
+dist/
+bun.lock
+
+# Tauri generated
+frontend/station/src-tauri/gen/
+frontend/ego/src-tauri/gen/
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Dev artifacts
+.dev-logs/
+.dev-pids/
+out/
+.coverage
+
+# Facility setup (generated secrets)
+docker-compose.minio.production.yml
+.minio-credentials
+
+# Recordings / datasets (local data, not source)
+recordings/
+backend/dora/dataflows/datasets/
+
+# Sync script runtime files
+scripts/.minio_r2_sync_state.json
+scripts/.minio_r2_sync_state.json.good
+scripts/.minio_r2_sync.lock
+
+# External repos (cloned alongside, not part of this project)
+benchmarker-subprocess/
+client/
+ego-collection-pipeline/
+# ego-recorder/ is now a git submodule
+verlet-conversion-tool/
+
+# Ansible (vault password, encrypted host secrets)
+infra/.vault_pass
+infra/inventory/host_vars/*/vault.yml
+
+# Claude Code
+.claude/
+.mcp.json

@@ -1,0 +1,8 @@
+{
+  "v": 1,
+  "id": "req-a1b2c3d4",
+  "ts": 1706886410000,
+  "type": "lease_denied",
+  "current_holder": "tauri-gui",
+  "reason": "Lease already held by another client"
+}

@@ -1,0 +1,43 @@
+# ─────────────────────────────────────────────────────────────
+# Railway deployment config for teleop-manager
+#
+# Deploy three services from the same repo:
+#
+#   1. API Service
+#      - Dockerfile: deploy/Dockerfile.cloud
+#      - Start command: ./deploy/start.sh api
+#      - Custom domain: verlet.co
+#      - Health check: /api/teleop-manager/v1/health
+#
+#   2. Worker Service (arq — ingestion)
+#      - Dockerfile: deploy/Dockerfile.cloud
+#      - Start command: ./deploy/start.sh worker
+#      - No public port
+#
+#   3. Dataset Worker Service (dataset aggregation)
+#      - Dockerfile: deploy/Dockerfile.cloud
+#      - Start command: ./deploy/start.sh dataset-worker
+#      - No public port
+#
+#   4. Annotation Worker Service (taskiq — ensemble annotation, CPU-only)
+#      - Dockerfile: deploy/Dockerfile.gpu (legacy name — no actual GPU)
+#      - Start command: ./deploy/start.sh gpu-worker
+#      - No public port, needs ~4GB RAM
+#
+# All services share Redis (Railway plugin) + Neon Postgres
+# All need TAILSCALE_AUTHKEY to reach facility MinIO
+# ─────────────────────────────────────────────────────────────
+
+[build]
+dockerfilePath = "teleop-manager/deploy/Dockerfile.cloud"
+dockerContext = "teleop-manager"
+
+[deploy]
+healthcheckPath = "/health/deep"
+healthcheckTimeout = 30
+restartPolicyType = "ON_FAILURE"
+restartPolicyMaxRetries = 5
+
+# Run migrations once per deployment, before the service starts.
+# Only needed on the API service — set this as the "Deploy Command" in Railway.
+# ./deploy/start.sh migrate

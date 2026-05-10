@@ -1,0 +1,1185 @@
+{
+  "$defs": {
+    "AckResponse": {
+      "properties": {
+        "command": {
+          "title": "Command",
+          "type": "string"
+        },
+        "error": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Error"
+        },
+        "id": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Id"
+        },
+        "success": {
+          "default": true,
+          "title": "Success",
+          "type": "boolean"
+        },
+        "ts": {
+          "title": "Ts",
+          "type": "integer"
+        },
+        "type": {
+          "const": "ack",
+          "default": "ack",
+          "title": "Type",
+          "type": "string"
+        },
+        "v": {
+          "default": 1,
+          "title": "V",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "ts",
+        "command"
+      ],
+      "title": "AckResponse",
+      "type": "object"
+    },
+    "AcquireLeaseRequest": {
+      "properties": {
+        "client_name": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Client Name"
+        },
+        "id": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Id"
+        },
+        "ts": {
+          "title": "Ts",
+          "type": "integer"
+        },
+        "type": {
+          "const": "acquire_lease",
+          "default": "acquire_lease",
+          "title": "Type",
+          "type": "string"
+        },
+        "v": {
+          "default": 1,
+          "title": "V",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "ts"
+      ],
+      "title": "AcquireLeaseRequest",
+      "type": "object"
+    },
+    "CameraFrameItem": {
+      "properties": {
+        "camera": {
+          "title": "Camera",
+          "type": "string"
+        },
+        "fps": {
+          "default": 30,
+          "title": "Fps",
+          "type": "integer"
+        },
+        "height": {
+          "title": "Height",
+          "type": "integer"
+        },
+        "image": {
+          "title": "Image",
+          "type": "string"
+        },
+        "width": {
+          "title": "Width",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "camera",
+        "image",
+        "width",
+        "height"
+      ],
+      "title": "CameraFrameItem",
+      "type": "object"
+    },
+    "CameraFramesBroadcast": {
+      "properties": {
+        "frames": {
+          "items": {
+            "$ref": "#/$defs/CameraFrameItem"
+          },
+          "title": "Frames",
+          "type": "array"
+        },
+        "id": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Id"
+        },
+        "ts": {
+          "title": "Ts",
+          "type": "integer"
+        },
+        "type": {
+          "const": "camera_frames",
+          "default": "camera_frames",
+          "title": "Type",
+          "type": "string"
+        },
+        "v": {
+          "default": 1,
+          "title": "V",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "ts"
+      ],
+      "title": "CameraFramesBroadcast",
+      "type": "object"
+    },
+    "ControlModeChangedBroadcast": {
+      "properties": {
+        "id": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Id"
+        },
+        "mode": {
+          "title": "Mode",
+          "type": "string"
+        },
+        "reason": {
+          "default": "",
+          "title": "Reason",
+          "type": "string"
+        },
+        "ts": {
+          "title": "Ts",
+          "type": "integer"
+        },
+        "type": {
+          "const": "control_mode_changed",
+          "default": "control_mode_changed",
+          "title": "Type",
+          "type": "string"
+        },
+        "v": {
+          "default": 1,
+          "title": "V",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "ts",
+        "mode"
+      ],
+      "title": "ControlModeChangedBroadcast",
+      "type": "object"
+    },
+    "DiscardRecordingRequest": {
+      "properties": {
+        "id": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Id"
+        },
+        "ts": {
+          "title": "Ts",
+          "type": "integer"
+        },
+        "type": {
+          "const": "discard_recording",
+          "default": "discard_recording",
+          "title": "Type",
+          "type": "string"
+        },
+        "v": {
+          "default": 1,
+          "title": "V",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "ts"
+      ],
+      "title": "DiscardRecordingRequest",
+      "type": "object"
+    },
+    "EmergencyStopRequest": {
+      "properties": {
+        "id": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Id"
+        },
+        "ts": {
+          "title": "Ts",
+          "type": "integer"
+        },
+        "type": {
+          "const": "emergency_stop",
+          "default": "emergency_stop",
+          "title": "Type",
+          "type": "string"
+        },
+        "v": {
+          "default": 1,
+          "title": "V",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "ts"
+      ],
+      "title": "EmergencyStopRequest",
+      "type": "object"
+    },
+    "EnableRobotForwardingRequest": {
+      "properties": {
+        "enable": {
+          "default": true,
+          "title": "Enable",
+          "type": "boolean"
+        },
+        "id": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Id"
+        },
+        "ts": {
+          "title": "Ts",
+          "type": "integer"
+        },
+        "type": {
+          "const": "enable_robot_forwarding",
+          "default": "enable_robot_forwarding",
+          "title": "Type",
+          "type": "string"
+        },
+        "v": {
+          "default": 1,
+          "title": "V",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "ts"
+      ],
+      "title": "EnableRobotForwardingRequest",
+      "type": "object"
+    },
+    "EnableTeleopRequest": {
+      "properties": {
+        "enable": {
+          "default": true,
+          "title": "Enable",
+          "type": "boolean"
+        },
+        "id": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Id"
+        },
+        "ts": {
+          "title": "Ts",
+          "type": "integer"
+        },
+        "type": {
+          "const": "enable_teleop",
+          "default": "enable_teleop",
+          "title": "Type",
+          "type": "string"
+        },
+        "v": {
+          "default": 1,
+          "title": "V",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "ts"
+      ],
+      "title": "EnableTeleopRequest",
+      "type": "object"
+    },
+    "ErrorCode": {
+      "enum": [
+        "INVALID_STATE",
+        "NOT_CONNECTED",
+        "INVALID_PARAMS",
+        "UNKNOWN_TYPE",
+        "LEASE_NOT_HELD",
+        "LEASE_HELD",
+        "INTERNAL_ERROR"
+      ],
+      "title": "ErrorCode",
+      "type": "string"
+    },
+    "ErrorResponse": {
+      "properties": {
+        "code": {
+          "$ref": "#/$defs/ErrorCode"
+        },
+        "id": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Id"
+        },
+        "message": {
+          "default": "",
+          "title": "Message",
+          "type": "string"
+        },
+        "ts": {
+          "title": "Ts",
+          "type": "integer"
+        },
+        "type": {
+          "const": "error",
+          "default": "error",
+          "title": "Type",
+          "type": "string"
+        },
+        "v": {
+          "default": 1,
+          "title": "V",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "ts",
+        "code"
+      ],
+      "title": "ErrorResponse",
+      "type": "object"
+    },
+    "GetStatusRequest": {
+      "properties": {
+        "id": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Id"
+        },
+        "ts": {
+          "title": "Ts",
+          "type": "integer"
+        },
+        "type": {
+          "const": "get_status",
+          "default": "get_status",
+          "title": "Type",
+          "type": "string"
+        },
+        "v": {
+          "default": 1,
+          "title": "V",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "ts"
+      ],
+      "title": "GetStatusRequest",
+      "type": "object"
+    },
+    "LeaseChangedBroadcast": {
+      "properties": {
+        "holder": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Holder"
+        },
+        "id": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Id"
+        },
+        "lease_id": {
+          "title": "Lease Id",
+          "type": "string"
+        },
+        "ts": {
+          "title": "Ts",
+          "type": "integer"
+        },
+        "type": {
+          "const": "lease_changed",
+          "default": "lease_changed",
+          "title": "Type",
+          "type": "string"
+        },
+        "v": {
+          "default": 1,
+          "title": "V",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "ts",
+        "lease_id"
+      ],
+      "title": "LeaseChangedBroadcast",
+      "type": "object"
+    },
+    "LeaseDeniedResponse": {
+      "properties": {
+        "current_holder": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Current Holder"
+        },
+        "id": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Id"
+        },
+        "reason": {
+          "default": "",
+          "title": "Reason",
+          "type": "string"
+        },
+        "ts": {
+          "title": "Ts",
+          "type": "integer"
+        },
+        "type": {
+          "const": "lease_denied",
+          "default": "lease_denied",
+          "title": "Type",
+          "type": "string"
+        },
+        "v": {
+          "default": 1,
+          "title": "V",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "ts"
+      ],
+      "title": "LeaseDeniedResponse",
+      "type": "object"
+    },
+    "LeaseGrantedResponse": {
+      "properties": {
+        "id": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Id"
+        },
+        "lease_id": {
+          "title": "Lease Id",
+          "type": "string"
+        },
+        "ts": {
+          "title": "Ts",
+          "type": "integer"
+        },
+        "ttl_secs": {
+          "default": 60,
+          "title": "Ttl Secs",
+          "type": "integer"
+        },
+        "type": {
+          "const": "lease_granted",
+          "default": "lease_granted",
+          "title": "Type",
+          "type": "string"
+        },
+        "v": {
+          "default": 1,
+          "title": "V",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "ts",
+        "lease_id"
+      ],
+      "title": "LeaseGrantedResponse",
+      "type": "object"
+    },
+    "LeaseReleasedBroadcast": {
+      "properties": {
+        "id": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Id"
+        },
+        "reason": {
+          "default": "",
+          "title": "Reason",
+          "type": "string"
+        },
+        "ts": {
+          "title": "Ts",
+          "type": "integer"
+        },
+        "type": {
+          "const": "lease_released",
+          "default": "lease_released",
+          "title": "Type",
+          "type": "string"
+        },
+        "v": {
+          "default": 1,
+          "title": "V",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "ts"
+      ],
+      "title": "LeaseReleasedBroadcast",
+      "type": "object"
+    },
+    "RecordingInfo": {
+      "properties": {
+        "action_count": {
+          "default": 0,
+          "title": "Action Count",
+          "type": "integer"
+        },
+        "dataset_path": {
+          "default": "",
+          "title": "Dataset Path",
+          "type": "string"
+        },
+        "duration_secs": {
+          "default": 0.0,
+          "title": "Duration Secs",
+          "type": "number"
+        },
+        "encoding_progress": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Encoding Progress"
+        },
+        "episode_index": {
+          "default": 0,
+          "title": "Episode Index",
+          "type": "integer"
+        },
+        "frame_count": {
+          "default": 0,
+          "title": "Frame Count",
+          "type": "integer"
+        },
+        "is_recording": {
+          "default": false,
+          "title": "Is Recording",
+          "type": "boolean"
+        },
+        "memory_mb": {
+          "default": 0.0,
+          "title": "Memory Mb",
+          "type": "number"
+        },
+        "state": {
+          "default": "idle",
+          "title": "State",
+          "type": "string"
+        },
+        "state_count": {
+          "default": 0,
+          "title": "State Count",
+          "type": "integer"
+        }
+      },
+      "title": "RecordingInfo",
+      "type": "object"
+    },
+    "ReleaseLeaseRequest": {
+      "properties": {
+        "id": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Id"
+        },
+        "ts": {
+          "title": "Ts",
+          "type": "integer"
+        },
+        "type": {
+          "const": "release_lease",
+          "default": "release_lease",
+          "title": "Type",
+          "type": "string"
+        },
+        "v": {
+          "default": 1,
+          "title": "V",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "ts"
+      ],
+      "title": "ReleaseLeaseRequest",
+      "type": "object"
+    },
+    "RobotActionInfo": {
+      "properties": {
+        "position": {
+          "items": {
+            "type": "number"
+          },
+          "title": "Position",
+          "type": "array"
+        },
+        "timestamp_ns": {
+          "default": 0,
+          "title": "Timestamp Ns",
+          "type": "integer"
+        }
+      },
+      "title": "RobotActionInfo",
+      "type": "object"
+    },
+    "RobotFrameBroadcast": {
+      "properties": {
+        "action": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/RobotActionInfo"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "id": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Id"
+        },
+        "state": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/RobotStateInfo"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "ts": {
+          "title": "Ts",
+          "type": "integer"
+        },
+        "type": {
+          "const": "robot_frame",
+          "default": "robot_frame",
+          "title": "Type",
+          "type": "string"
+        },
+        "v": {
+          "default": 1,
+          "title": "V",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "ts"
+      ],
+      "title": "RobotFrameBroadcast",
+      "type": "object"
+    },
+    "RobotStateInfo": {
+      "properties": {
+        "effort": {
+          "items": {
+            "type": "number"
+          },
+          "title": "Effort",
+          "type": "array"
+        },
+        "position": {
+          "items": {
+            "type": "number"
+          },
+          "title": "Position",
+          "type": "array"
+        },
+        "timestamp_ns": {
+          "default": 0,
+          "title": "Timestamp Ns",
+          "type": "integer"
+        },
+        "velocity": {
+          "items": {
+            "type": "number"
+          },
+          "title": "Velocity",
+          "type": "array"
+        }
+      },
+      "title": "RobotStateInfo",
+      "type": "object"
+    },
+    "SetControlModeRequest": {
+      "properties": {
+        "id": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Id"
+        },
+        "mode": {
+          "title": "Mode",
+          "type": "string"
+        },
+        "ts": {
+          "title": "Ts",
+          "type": "integer"
+        },
+        "type": {
+          "const": "set_control_mode",
+          "default": "set_control_mode",
+          "title": "Type",
+          "type": "string"
+        },
+        "v": {
+          "default": 1,
+          "title": "V",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "ts",
+        "mode"
+      ],
+      "title": "SetControlModeRequest",
+      "type": "object"
+    },
+    "StartRecordingRequest": {
+      "properties": {
+        "cameras": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Cameras",
+          "type": "array"
+        },
+        "dataset_path": {
+          "default": "",
+          "title": "Dataset Path",
+          "type": "string"
+        },
+        "episode_index": {
+          "default": 0,
+          "title": "Episode Index",
+          "type": "integer"
+        },
+        "id": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Id"
+        },
+        "task": {
+          "default": "",
+          "title": "Task",
+          "type": "string"
+        },
+        "ts": {
+          "title": "Ts",
+          "type": "integer"
+        },
+        "type": {
+          "const": "start_recording",
+          "default": "start_recording",
+          "title": "Type",
+          "type": "string"
+        },
+        "v": {
+          "default": 1,
+          "title": "V",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "ts"
+      ],
+      "title": "StartRecordingRequest",
+      "type": "object"
+    },
+    "StatusBroadcast": {
+      "properties": {
+        "control_mode": {
+          "default": "teleop",
+          "title": "Control Mode",
+          "type": "string"
+        },
+        "id": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Id"
+        },
+        "model_loaded": {
+          "default": false,
+          "title": "Model Loaded",
+          "type": "boolean"
+        },
+        "recording": {
+          "$ref": "#/$defs/RecordingInfo"
+        },
+        "teleop": {
+          "$ref": "#/$defs/TeleopInfo"
+        },
+        "timestamp_ns": {
+          "default": 0,
+          "title": "Timestamp Ns",
+          "type": "integer"
+        },
+        "ts": {
+          "title": "Ts",
+          "type": "integer"
+        },
+        "type": {
+          "const": "status",
+          "default": "status",
+          "title": "Type",
+          "type": "string"
+        },
+        "v": {
+          "default": 1,
+          "title": "V",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "ts"
+      ],
+      "title": "StatusBroadcast",
+      "type": "object"
+    },
+    "StopRecordingRequest": {
+      "properties": {
+        "id": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Id"
+        },
+        "ts": {
+          "title": "Ts",
+          "type": "integer"
+        },
+        "type": {
+          "const": "stop_recording",
+          "default": "stop_recording",
+          "title": "Type",
+          "type": "string"
+        },
+        "v": {
+          "default": 1,
+          "title": "V",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "ts"
+      ],
+      "title": "StopRecordingRequest",
+      "type": "object"
+    },
+    "TeleopInfo": {
+      "properties": {
+        "enabled": {
+          "default": false,
+          "title": "Enabled",
+          "type": "boolean"
+        },
+        "follower_connected": {
+          "default": false,
+          "title": "Follower Connected",
+          "type": "boolean"
+        },
+        "leader_connected": {
+          "default": false,
+          "title": "Leader Connected",
+          "type": "boolean"
+        },
+        "tracking_error": {
+          "default": 0.0,
+          "title": "Tracking Error",
+          "type": "number"
+        }
+      },
+      "title": "TeleopInfo",
+      "type": "object"
+    }
+  },
+  "discriminator": {
+    "mapping": {
+      "ack": "#/$defs/AckResponse",
+      "acquire_lease": "#/$defs/AcquireLeaseRequest",
+      "camera_frames": "#/$defs/CameraFramesBroadcast",
+      "control_mode_changed": "#/$defs/ControlModeChangedBroadcast",
+      "discard_recording": "#/$defs/DiscardRecordingRequest",
+      "emergency_stop": "#/$defs/EmergencyStopRequest",
+      "enable_robot_forwarding": "#/$defs/EnableRobotForwardingRequest",
+      "enable_teleop": "#/$defs/EnableTeleopRequest",
+      "error": "#/$defs/ErrorResponse",
+      "get_status": "#/$defs/GetStatusRequest",
+      "lease_changed": "#/$defs/LeaseChangedBroadcast",
+      "lease_denied": "#/$defs/LeaseDeniedResponse",
+      "lease_granted": "#/$defs/LeaseGrantedResponse",
+      "lease_released": "#/$defs/LeaseReleasedBroadcast",
+      "release_lease": "#/$defs/ReleaseLeaseRequest",
+      "robot_frame": "#/$defs/RobotFrameBroadcast",
+      "set_control_mode": "#/$defs/SetControlModeRequest",
+      "start_recording": "#/$defs/StartRecordingRequest",
+      "status": "#/$defs/StatusBroadcast",
+      "stop_recording": "#/$defs/StopRecordingRequest"
+    },
+    "propertyName": "type"
+  },
+  "oneOf": [
+    {
+      "$ref": "#/$defs/AcquireLeaseRequest"
+    },
+    {
+      "$ref": "#/$defs/ReleaseLeaseRequest"
+    },
+    {
+      "$ref": "#/$defs/EnableTeleopRequest"
+    },
+    {
+      "$ref": "#/$defs/EmergencyStopRequest"
+    },
+    {
+      "$ref": "#/$defs/StartRecordingRequest"
+    },
+    {
+      "$ref": "#/$defs/StopRecordingRequest"
+    },
+    {
+      "$ref": "#/$defs/DiscardRecordingRequest"
+    },
+    {
+      "$ref": "#/$defs/GetStatusRequest"
+    },
+    {
+      "$ref": "#/$defs/EnableRobotForwardingRequest"
+    },
+    {
+      "$ref": "#/$defs/SetControlModeRequest"
+    },
+    {
+      "$ref": "#/$defs/LeaseGrantedResponse"
+    },
+    {
+      "$ref": "#/$defs/LeaseDeniedResponse"
+    },
+    {
+      "$ref": "#/$defs/AckResponse"
+    },
+    {
+      "$ref": "#/$defs/ErrorResponse"
+    },
+    {
+      "$ref": "#/$defs/LeaseChangedBroadcast"
+    },
+    {
+      "$ref": "#/$defs/LeaseReleasedBroadcast"
+    },
+    {
+      "$ref": "#/$defs/ControlModeChangedBroadcast"
+    },
+    {
+      "$ref": "#/$defs/StatusBroadcast"
+    },
+    {
+      "$ref": "#/$defs/CameraFramesBroadcast"
+    },
+    {
+      "$ref": "#/$defs/RobotFrameBroadcast"
+    }
+  ]
+}

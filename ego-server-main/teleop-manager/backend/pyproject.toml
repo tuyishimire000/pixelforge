@@ -1,0 +1,119 @@
+[project]
+name = "teleop-api"
+version = "0.1.0"
+description = "Teleop Manager Central API"
+requires-python = ">=3.11"
+dependencies = [
+    "fastapi>=0.115.0",
+    "uvicorn[standard]>=0.30.0",
+    "sqlalchemy[asyncio]>=2.0.35",
+    "asyncpg>=0.30.0",
+    "aiosqlite>=0.20.0",
+    "alembic>=1.14.0",
+    "pydantic-settings>=2.6.0",
+    "python-jose[cryptography]>=3.3.0",
+    "passlib[bcrypt]>=1.7.4",
+    "PyNaCl>=1.5.0",
+    "httpx>=0.27.0",
+    "python-multipart>=0.0.12",
+    "websockets>=13.0",
+    "boto3>=1.42.44",
+    "pyarrow>=18.0.0",
+    "numpy>=1.26.0",
+    "av>=12.0.0",
+    "slowapi>=0.1.9",
+    "email-validator>=2.3.0",
+    "resend>=2.0.0",
+    "google-genai>=1.0.0",
+    "anthropic>=0.49.0",
+    "openai>=1.70.0",
+    "taskiq==0.12.1",
+    "taskiq-redis==1.0.9",
+    "taskiq-fastapi",
+    "Pillow>=10.0.0",
+    "arq>=0.26.1",
+    "sentry-sdk[fastapi]>=2.0.0",
+]
+
+[project.optional-dependencies]
+gpu = [
+    "sentence-transformers>=5.2.3",
+    "ruptures>=1.1.9",
+    "scipy>=1.11.0",
+]
+dev = [
+    "pytest>=8.0.0",
+    "pytest-asyncio>=0.24.0",
+    "pytest-cov>=6.0.0",
+    "import-linter>=2.10",
+    "ruff>=0.9.0",
+    "pip-audit>=2.7.0",
+]
+
+# CI quality gates (run from backend/ directory):
+#   PYTHONPATH=. lint-imports                               # Architectural boundaries
+#   ./scripts/check-schema-drift.sh                        # Schema stability (requires PostgreSQL)
+#   PYTHONPATH=. python -m pytest tests/ -v                # Full test suite
+
+[build-system]
+requires = ["setuptools>=68.0"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools.packages.find]
+where = ["."]
+include = ["core*", "services*", "gateway*", "products*", "worker*"]
+
+[tool.pytest.ini_options]
+asyncio_mode = "auto"
+testpaths = ["tests"]
+
+# ──────────────────────────────────────────────────────────────
+# import-linter: Architectural boundary enforcement
+# Run from backend/ directory:
+#   PYTHONPATH=. lint-imports
+# ──────────────────────────────────────────────────────────────
+
+[tool.importlinter]
+root_packages = ["core", "services", "gateway"]
+
+[[tool.importlinter.contracts]]
+name = "Services are independent"
+type = "independence"
+modules = [
+    "services.auth",
+    "services.users",
+    "services.invitations",
+    "services.hardware",
+    "services.vocabularies",
+    "services.stations",
+    "services.tasks",
+    "services.trials",
+    "services.episodes",
+    "services.sync",
+    "services.uploads",
+    "services.collections",
+    "services.qc",
+    "services.annotations",
+    "services.assignments",
+    "services.ensemble",
+    "services.dashboard",
+    "services.ingestion",
+    "services.facilities",
+    "services.ego",
+    "services.schedules",
+]
+
+[[tool.importlinter.contracts]]
+name = "Gateway > Services > Core layering"
+type = "layers"
+layers = [
+    "gateway",
+    "services",
+    "core",
+]
+
+[dependency-groups]
+dev = [
+    "httpx-ws>=0.8.2",
+    "pytest-mock>=3.15.1",
+]

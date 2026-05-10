@@ -1,0 +1,8 @@
+---
+- name: Provision ego recording devices
+  hosts: ego
+  become: true
+
+  roles:
+    - common
+    - ego

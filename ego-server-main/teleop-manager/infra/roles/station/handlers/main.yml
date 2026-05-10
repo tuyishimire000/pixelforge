@@ -1,0 +1,19 @@
+---
+- name: daemon-reload
+  ansible.builtin.systemd:
+    daemon_reload: true
+
+- name: udevadm reload
+  ansible.builtin.shell: udevadm control --reload-rules && udevadm trigger --subsystem-match=usb
+  changed_when: true
+
+- name: restart teleop-can
+  ansible.builtin.systemd:
+    name: teleop-can
+    state: restarted
+    enabled: true
+
+- name: restart NetworkManager
+  ansible.builtin.systemd:
+    name: NetworkManager
+    state: restarted

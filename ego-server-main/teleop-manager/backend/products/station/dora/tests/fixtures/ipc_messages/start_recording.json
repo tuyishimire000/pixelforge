@@ -1,0 +1,10 @@
+{
+  "v": 1,
+  "id": "req-7e8f9a0b",
+  "ts": 1706886404000,
+  "type": "start_recording",
+  "dataset_path": "/data/recordings/pick_and_place",
+  "task": "pick up the red cube",
+  "cameras": ["wrist", "env1"],
+  "episode_index": 3
+}

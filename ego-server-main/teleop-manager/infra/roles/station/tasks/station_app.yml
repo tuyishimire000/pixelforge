@@ -1,0 +1,235 @@
+---
+- name: Install station frontend dependencies
+  ansible.builtin.command:
+    cmd: "/home/{{ ansible_user }}/.bun/bin/bun install --frozen-lockfile"
+    chdir: "{{ teleop_root }}/frontend/station"
+  become: true
+  become_user: "{{ ansible_user }}"
+  environment:
+    PATH: "/home/{{ ansible_user }}/.bun/bin:/usr/local/bin:/usr/bin:/bin"
+  register: bun_install
+  changed_when: "'Saved lockfile' in bun_install.stderr or 'installed' in bun_install.stderr"
+
+- name: Get current repo commit hash
+  ansible.builtin.command:
+    cmd: git rev-parse HEAD
+    chdir: "/home/{{ ansible_user }}/verlet-server"
+  register: repo_head
+  changed_when: false
+  become: true
+  become_user: "{{ ansible_user }}"
+
+- name: Read last deployed commit hash
+  ansible.builtin.slurp:
+    src: "{{ teleop_root }}/frontend/station/.deployed-hash"
+  register: deployed_hash_file
+  failed_when: false
+
+- name: Determine if rebuild is needed
+  ansible.builtin.set_fact:
+    station_needs_rebuild: "{{ deployed_hash_file is failed or (deployed_hash_file.content | default('') | b64decode | trim) != repo_head.stdout }}"
+
+- name: Build station app (cargo + tauri bundle)
+  ansible.builtin.shell:
+    cmd: "/home/{{ ansible_user }}/.bun/bin/bunx tauri build --bundles deb"
+    chdir: "{{ teleop_root }}/frontend/station"
+  become: true
+  become_user: "{{ ansible_user }}"
+  environment:
+    PATH: "/home/{{ ansible_user }}/.cargo/bin:/home/{{ ansible_user }}/.bun/bin:/home/{{ ansible_user }}/.local/bin:/usr/local/bin:/usr/bin:/bin"
+  when: station_needs_rebuild
+  async: 1800
+  poll: 30
+  retries: 2
+  delay: 10
+  register: tauri_build
+  until: tauri_build.rc == 0
+
+- name: Find built .deb package
+  ansible.builtin.find:
+    paths: "{{ teleop_root }}/frontend/station/src-tauri/target/release/bundle/deb"
+    patterns: "*.deb"
+  register: station_deb_files
+  when: station_needs_rebuild
+
+- name: Install station .deb package
+  ansible.builtin.command:
+    cmd: "dpkg -i {{ (station_deb_files.files | sort(attribute='mtime') | last).path }}"
+  when:
+    - station_needs_rebuild
+    - station_deb_files.files | length > 0
+
+- name: Record deployed commit hash
+  ansible.builtin.copy:
+    content: "{{ repo_head.stdout }}\n"
+    dest: "{{ teleop_root }}/frontend/station/.deployed-hash"
+    owner: "{{ ansible_user }}"
+    group: "{{ ansible_user }}"
+    mode: "0644"
+  when: station_needs_rebuild
+
+- name: Install station launcher wrapper
+  ansible.builtin.copy:
+    dest: /usr/local/bin/station-launch
+    owner: root
+    group: root
+    mode: "0755"
+    content: |
+      #!/usr/bin/env bash
+      export PATH="$HOME/.cargo/bin:$HOME/.local/bin:$HOME/.bun/bin:$PATH"
+      ENV_FILE="$HOME/verlet-server/teleop-manager/.env.{{ station_profile }}"
+      if [ -f "$ENV_FILE" ]; then
+        set -a
+        . "$ENV_FILE"
+        set +a
+      fi
+      exec station "$@"
+
+- name: Override station .desktop to use launcher wrapper
+  ansible.builtin.copy:
+    dest: /usr/share/applications/station.desktop
+    owner: root
+    group: root
+    mode: "0644"
+    content: |
+      [Desktop Entry]
+      Categories=
+      Comment=Teleop Station
+      Exec=/usr/local/bin/station-launch
+      StartupWMClass=station
+      Icon=station
+      Name=Teleop Station
+      Terminal=false
+      Type=Application
+
+- name: Create dconf profile for user defaults
+  ansible.builtin.copy:
+    dest: /etc/dconf/profile/user
+    owner: root
+    group: root
+    mode: "0644"
+    content: |
+      user-db:user
+      system-db:station
+  register: dconf_profile
+
+- name: Create dconf station database directory
+  ansible.builtin.file:
+    path: /etc/dconf/db/station.d
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+
+- name: Pin station app to dock via dconf defaults
+  ansible.builtin.copy:
+    dest: /etc/dconf/db/station.d/01-dock
+    owner: root
+    group: root
+    mode: "0644"
+    content: |
+      [org/gnome/shell]
+      favorite-apps=['station.desktop', 'org.gnome.Nautilus.desktop', 'firefox_firefox.desktop', 'org.gnome.Yelp.desktop']
+  register: dconf_dock
+
+- name: Disable screen blanking, sleep, and lock
+  ansible.builtin.copy:
+    dest: /etc/dconf/db/station.d/02-power
+    owner: root
+    group: root
+    mode: "0644"
+    content: |
+      [org/gnome/desktop/session]
+      idle-delay=uint32 0
+
+      [org/gnome/desktop/screensaver]
+      lock-enabled=false
+      idle-activation-enabled=false
+
+      [org/gnome/settings-daemon/plugins/power]
+      sleep-inactive-ac-type='nothing'
+      sleep-inactive-battery-type='nothing'
+      idle-dim=false
+  register: dconf_power
+
+- name: Update dconf system database
+  ansible.builtin.command: dconf update
+  when: dconf_profile is changed or dconf_dock is changed or dconf_power is changed
+
+- name: Install teleop-hw-helper (privileged CAN + udev helper)
+  ansible.builtin.copy:
+    src: "{{ teleop_root }}/frontend/station/scripts/teleop-hw-helper"
+    dest: /usr/local/bin/teleop-hw-helper
+    owner: root
+    group: root
+    mode: "0755"
+    remote_src: true
+
+- name: Install polkit policy for teleop-hw-helper
+  ansible.builtin.copy:
+    src: "{{ teleop_root }}/frontend/station/polkit/com.verlet.teleop-station.policy"
+    dest: /usr/share/polkit-1/actions/com.verlet.teleop-station.policy
+    owner: root
+    group: root
+    mode: "0644"
+    remote_src: true
+
+- name: Install station update script
+  ansible.builtin.copy:
+    dest: "/home/{{ ansible_user }}/update-station.sh"
+    owner: "{{ ansible_user }}"
+    group: "{{ ansible_user }}"
+    mode: "0755"
+    content: |
+      #!/usr/bin/env bash
+      set -euo pipefail
+      # Update and rebuild the Teleop Station app.
+      # Only rebuilds if the code has changed since last deploy.
+      # Usage: ~/update-station.sh [--force]
+
+      REPO="$HOME/verlet-server"
+      STATION="$REPO/teleop-manager/frontend/station"
+      HASH_FILE="$STATION/.deployed-hash"
+      FORCE=false
+      [[ "${1:-}" == "--force" ]] && FORCE=true
+
+      echo "Pulling latest code..."
+      git -C "$REPO" pull --ff-only origin {{ teleop_repo_branch }}
+
+      CURRENT=$(git -C "$REPO" rev-parse HEAD)
+      DEPLOYED=$(cat "$HASH_FILE" 2>/dev/null || echo "none")
+
+      if [ "$CURRENT" = "$DEPLOYED" ] && [ "$FORCE" = false ]; then
+        echo "Already up to date ($CURRENT). Use --force to rebuild anyway."
+        exit 0
+      fi
+
+      echo "Building ($DEPLOYED -> $CURRENT)..."
+
+      echo "Installing dependencies..."
+      ~/.bun/bin/bun install --frozen-lockfile --cwd "$STATION"
+
+      echo "Building station app..."
+      cd "$STATION"
+      ~/.bun/bin/bunx tauri build --bundles deb
+
+      echo "Installing updated .deb..."
+      DEB=$(find "$STATION/src-tauri/target/release/bundle/deb" -name '*.deb' -printf '%T@ %p\n' | sort -n | tail -1 | cut -d' ' -f2)
+      sudo dpkg -i "$DEB"
+
+      # dpkg overwrites the .desktop — restore the launcher wrapper
+      sudo tee /usr/share/applications/station.desktop >/dev/null <<'DESKTOP'
+      [Desktop Entry]
+      Categories=
+      Comment=Teleop Station
+      Exec=/usr/local/bin/station-launch
+      StartupWMClass=station
+      Icon=station
+      Name=Teleop Station
+      Terminal=false
+      Type=Application
+      DESKTOP
+
+      echo "$CURRENT" > "$HASH_FILE"
+      echo ""
+      echo "Done. Restart the station app to use the new version."

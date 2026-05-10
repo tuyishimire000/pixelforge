@@ -1,0 +1,9 @@
+---
+teleop_repo_url: git@github.com:verlet-robotics/verlet-server.git
+teleop_repo_branch: main
+teleop_root: "/home/{{ ansible_user }}/verlet-server/teleop-manager"
+
+minio_bucket: teleop-staging
+minio_region: us-east-1
+
+teleop_api_url: https://api.verlet.co
